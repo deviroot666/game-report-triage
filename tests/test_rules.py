@@ -32,7 +32,7 @@ def test_contradicted_claim_is_capped_at_p3_with_dismiss_candidate():
 
 
 def test_cap_does_not_raise_low_grades():
-    j = base(primary_category="other", claim="contradicted")
+    j = base(primary_category="ad_spam", claim="contradicted")
     assert j.priority_score == 10 and j.priority == "P4"
     assert j.recommended_action == "dismiss_candidate"
 
@@ -120,11 +120,16 @@ def test_recidivism_points(confirmed, sanctions, points):
 def test_severity_and_impact_tables():
     assert rules.SEVERITY == {
         "cheat": 40,
+        "threat": 35,
         "bug_abuse": 30,
+        "cash_trade": 28,
         "abusive_chat": 25,
         "griefing": 20,
-        "other": 10,
+        "inappropriate_name": 15,
+        "ad_spam": 10,
+        "other": 5,
     }
+    assert len(set(rules.SEVERITY.values())) == len(rules.SEVERITY)  # no ties for the primary
     assert rules.impact_points("ranked", 3) == 10
     assert rules.impact_points("ranked", 2) == 5
     assert rules.impact_points("normal", 3) == 5
@@ -139,7 +144,7 @@ def test_recommended_action_by_grade():
         assert base(mode=mode, victims=victims).recommended_action == action
     low = base(primary_category="griefing", claim="partial", victims=0)  # 20+15 = 35 -> P3
     assert low.priority == "P3" and low.recommended_action == "monitor"
-    lowest = base(primary_category="other", claim="partial")  # 25 -> P3 (boundary)
+    lowest = base(primary_category="ad_spam", claim="partial")  # 25 -> P3 (boundary)
     assert lowest.priority_score == 25 and lowest.priority == "P3"
 
 
@@ -158,8 +163,16 @@ def test_claim_status_per_category():
     assert claim_status("abusive_chat", abuse_tokens=2) == "supported"
     assert claim_status("abusive_chat", abuse_tokens=1) == "partial"
     assert claim_status("abusive_chat", ad_tokens=5) == "contradicted"
-    assert claim_status("other", ad_tokens=2) == "supported"
-    assert claim_status("other", ad_tokens=1) == "partial"
+    assert claim_status("ad_spam", ad_tokens=2) == "supported"
+    assert claim_status("ad_spam", ad_tokens=1) == "partial"
+    assert claim_status("threat", threat_tokens=2) == "supported"
+    assert claim_status("threat", threat_tokens=1) == "partial"
+    assert claim_status("threat", abuse_tokens=5) == "contradicted"
+    assert claim_status("cash_trade", cash_tokens=2) == "supported"
+    assert claim_status("cash_trade", ad_tokens=3) == "contradicted"
+    assert claim_status("other", other_tokens=1) == "partial"
+    assert claim_status("inappropriate_name", name_flags=1) == "supported"
+    assert claim_status("inappropriate_name") == "contradicted"  # no partial for a name
 
 
 def test_combine_claims():

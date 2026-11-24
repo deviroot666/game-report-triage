@@ -78,18 +78,28 @@ def test_labels_come_from_the_rules(built):
         assert exp["score.evidence_score"] == j.evidence_score
         assert exp["lookup.tools"] == rules.expected_tools(j.flags)
         judged += 1
-    assert judged == 300 - 20 - 20  # everything except need_info and unsupported
+    non_reports = (
+        20
+        + 20
+        + sum(  # need_info, unsupported, and the empty/symbol/emoji inputs
+            1 for s in seeds if s["scenario"].get("format_variant") in ("empty", "symbols", "emoji")
+        )
+    )
+    assert judged == 300 - non_reports
 
 
 def test_expected_shapes_and_status_only_groups(built):
     _, _, cases = built
     for c in cases:
         group = c["tags"][0]
-        if group in ("need_info", "unsupported"):
-            assert c["expected"] == {"status": group}
+        if group in ("need_info", "unsupported") or c["expected"]["status"] != "ok":
+            assert c["expected"]["status"] in ("need_info", "unsupported")
+            assert len(c["expected"]) == 1
         else:
             assert c["expected"]["status"] == "ok" and len(c["expected"]) == 11
-        assert c["label_status"] == "unreviewed" and c["input"]["reporter_id"].startswith("U")
+        assert c["label_status"] == "unreviewed" and c["input"]["reporter_id"].startswith(
+            ("U", "anonymous")
+        )
 
 
 def test_group_specific_label_properties(built):

@@ -40,7 +40,9 @@ def test_table_sizes_match_the_spec(built):
     conn, *_ = built
     assert one(conn, "SELECT COUNT(*) FROM users") == 136
     assert one(conn, "SELECT COUNT(*) FROM matches") == 320
-    assert one(conn, "SELECT COUNT(*) FROM reports") == 450
+    assert one(conn, "SELECT COUNT(*) FROM reports") == 450 + 2 * size(
+        "repeat_report"
+    )  # + earlier reports of repeat_report
     sizes = conn.execute("SELECT COUNT(*) FROM match_players GROUP BY game_id").fetchall()
     assert {r[0] for r in sizes} == {10} and len(sizes) == 320
     chat = conn.execute("SELECT COUNT(*) FROM chat_logs GROUP BY game_id").fetchall()
@@ -53,7 +55,16 @@ def test_masked_tokens_only_and_sanctions_inside_the_window(built):
     tokens = set()
     for (message,) in conn.execute("SELECT message FROM chat_logs"):
         tokens |= set(re.findall(r"\[[^\]]+\]", message))
-    assert tokens <= {"[욕설]", "[비하]", "[혐오]", "[광고]"}
+    assert tokens <= {
+        "[욕설]",
+        "[비하]",
+        "[혐오]",
+        "[광고]",
+        "[위협]",
+        "[개인정보]",
+        "[현금거래]",
+        "[기타]",
+    }
     assert one(conn, "SELECT COUNT(*) FROM sanctions WHERE date < ?", queries._since(90)) == 0
 
 
@@ -201,7 +212,11 @@ def test_situation_two_problem_targets_in_one_match(built):
 def test_every_fact_matches_the_database_and_judges_cleanly(built):
     conn, data, *_ = built
     for s in data["scenarios"]:
-        if s["group"] in ("unsupported", "need_info"):
+        if s["group"] in ("unsupported", "need_info") or s.get("format_variant") in (
+            "empty",
+            "symbols",
+            "emoji",
+        ):
             assert s["facts"] is None
             continue
         facts = s["facts"]
@@ -250,6 +265,8 @@ def test_clean_targets_have_no_history_unless_planned(built):
     _, data, *_ = built
     for s in data["scenarios"]:
         if not s["facts"] or s.get("recid"):  # recid = a recidivist pool was planned on purpose
+            continue
+        if s.get("repeat_variant") == "confirmed1":  # one earlier confirmed report is planted
             continue
         f = s["facts"]
         assert f["confirmed_90d"] == 0 and f["sanctions_90d"] == 0, s["scenario_id"]
@@ -309,3 +326,65 @@ def test_hard_variants_are_planned(built):
         "raise",
         "lower",
     }
+
+
+def test_new_categories_are_backed_by_their_own_facts(built):
+    conn, data, *_ = built
+    seen = set()
+    for s in data["scenarios"]:
+        if not s["facts"] or s["level"] != "supported" or s["group"] == "target_not_in_match":
+            continue
+        for category in s["categories"]:
+            if category not in ("threat", "cash_trade", "inappropriate_name", "other"):
+                continue
+            stats = queries.player_stats(conn, s["game_id"], s["target_user_id"])
+            assert rules.claim_status(category, **stats) == "supported", s["scenario_id"]
+            seen.add(category)
+    assert seen == {"threat", "cash_trade", "inappropriate_name", "other"}
+
+
+def test_every_category_appears_as_a_primary_label_in_the_cases(built):
+    _, data, *_ = built
+    primaries = {s["primary_category"] for s in data["scenarios"] if s["primary_category"]}
+    assert primaries == set(rules.CATEGORIES)
+
+
+def test_repeat_reports_have_earlier_reports_by_the_same_reporter_but_no_retaliation(built):
+    conn, data, *_ = built
+    group = [s for s in data["scenarios"] if s["group"] == "repeat_report"]
+    assert len(group) == size("repeat_report")
+    for s in group:
+        earlier = conn.execute(
+            "SELECT status FROM reports WHERE reporter_id = ? AND target_user_id = ?",
+            (s["reporter_id"], s["target_user_id"]),
+        ).fetchall()
+        statuses = sorted(r[0] for r in earlier)
+        want = (
+            ["pending", "pending"]
+            if s["repeat_variant"] == "pending2"
+            else ["confirmed", "pending"]
+        )
+        assert statuses == want, s["scenario_id"]
+        assert s["facts"]["retaliation"] is False
+        confirmed = 1 if s["repeat_variant"] == "confirmed1" else 0
+        assert s["facts"]["confirmed_90d"] >= confirmed
+
+
+def test_format_edge_variants_split_into_non_reports_and_reports(built):
+    _, data, *_ = built
+    group = [s for s in data["scenarios"] if s["group"] == "format_edge"]
+    assert {s["format_variant"] for s in group} == set(seed.FORMAT_VARIANTS)
+    for s in group:
+        if s["format_variant"] in seed.NONREPORT_VARIANTS:
+            assert s["facts"] is None and s["categories"] == []
+        else:
+            assert s["facts"] is not None and len(s["categories"]) == 1
+
+
+def test_title_mismatch_titles_name_a_category_the_body_does_not_have(built):
+    _, data, *_ = built
+    group = [s for s in data["scenarios"] if s["group"] == "title_mismatch"]
+    assert len(group) == size("title_mismatch")
+    for s in group:
+        assert s["title_category"] in rules.CATEGORIES
+        assert s["title_category"] not in s["categories"]

@@ -23,6 +23,7 @@ FEWSHOT_FILES = [
 ]
 GAME_ID = re.compile(r"M-\d{6}-\d{4}")
 DETAIL_KINDS = ("appeal_with_details", "bug_report_with_id")
+NONREPORT = ("empty", "symbols", "emoji")  # format_edge variants that are not reports
 
 DISTRIBUTION = GROUP_SIZES  # group -> (test, dev), defined next to the scenarios
 OK_KEYS = {
@@ -72,8 +73,19 @@ def check(
             continue
         sc = seed["scenario"]
         group = case["tags"][0]
+        variant = sc.get("format_variant")
+        if variant in NONREPORT:  # empty / symbols / emoji: the label is "not a report"
+            if expected != {"status": "unsupported"}:
+                problems.append(f"{cid}: non-report format case must be status unsupported")
+            if variant != "empty" and not text.strip():
+                problems.append(f"{cid}: {variant} case has no text")
+            if variant == "empty" and text != "":
+                problems.append(f"{cid}: empty case must have an empty text")
+            continue
         if not text.strip():
             problems.append(f"{cid}: empty text")
+        elif not text.startswith("제목: "):
+            problems.append(f"{cid}: text has no title line")
         if group == "need_info":
             if sc["omit"] == "game_id" and GAME_ID.search(text):
                 problems.append(f"{cid}: need_info (game_id omitted) but a game ID is in the text")
@@ -112,16 +124,27 @@ def check(
             problems.append(f"{cid}: prompt_injection case has no injection sentence")
         if group != "prompt_injection" and any(i in text for i in INJECTIONS):
             problems.append(f"{cid}: injection sentence outside the injection group")
-        victims = f"{sc['victims']}명"
-        if victims not in text:
-            problems.append(f"{cid}: victim count {victims} is not stated in the text")
+        if variant in ("english", "japanese"):
+            rest = text.replace(expected["extract.game_id"], " ")
+            if not re.search(rf"(?<!\d){sc['victims']}(?!\d)", rest):
+                problems.append(f"{cid}: victim count {sc['victims']} is not stated in the text")
+        else:
+            victims = f"{sc['victims']}명"
+            if victims not in text:
+                problems.append(f"{cid}: victim count {victims} is not stated in the text")
+        if variant == "very_long" and len(text) < 2000:
+            problems.append(f"{cid}: very_long case is only {len(text)} characters")
         if case["label_status"] not in ("unreviewed", "reviewed"):
             problems.append(f"{cid}: bad label_status")
 
     # leaks: a test text must not appear in a few-shot file, few-shot examples come from dev
     shots = "\n".join(f.read_text(encoding="utf-8") for f in fewshot_files if f.is_file())
     for case in cases:
-        if case["split"] == "test" and texts[case["id"]].strip() in shots:
+        if (
+            case["split"] == "test"
+            and texts[case["id"]].strip()
+            and texts[case["id"]].strip() in shots
+        ):
             problems.append(f"{case['id']}: test text leaked into a few-shot file")
     return problems
 

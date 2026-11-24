@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
 from domain import rules  # noqa: E402
 from scripts.build_cases import fingerprint  # noqa: E402
 from scripts.build_seeds import INSTRUCTIONS  # noqa: E402
+from scripts.precheck_cases import PRECHECK, load_precheck, summary_for  # noqa: E402
 
 CASES = ROOT / "data" / "cases.jsonl"
 SEEDS = ROOT / "data" / "seeds.jsonl"
@@ -30,6 +31,7 @@ COLUMNS = [
     ("번호", 8),
     ("split", 7),
     ("그룹", 16),
+    ("구분", 7),
     ("신고자", 8),
     ("신고문", 60),
     ("정답 상태", 11),
@@ -40,6 +42,7 @@ COLUMNS = [
     ("우선순위(점수)", 13),
     ("flags", 24),
     ("정답 근거", 62),
+    ("사전점검(Claude)", 44),
     ("점검 포인트", 40),
     ("검수", 10),
     ("메모", 30),
@@ -78,6 +81,8 @@ FLAG_KO = {
 def explain(seed: dict) -> str:
     """Why the label is what it is, in the words a reviewer can check against the text."""
     sc = seed["scenario"]
+    if sc.get("format_variant") in ("empty", "symbols", "emoji"):
+        return f"내용이 비었거나 의미 없는 입력({sc['format_variant']}) → unsupported"
     if sc["group"] == "unsupported":
         return f"신고가 아님 → unsupported ({UNSUPPORTED_KO[sc['unsupported_type']]})"
     if sc["group"] == "need_info":
@@ -109,18 +114,20 @@ def explain(seed: dict) -> str:
     return "\n".join(lines)
 
 
-def row_for(case: dict, seed: dict) -> list:
+def row_for(case: dict, seed: dict, precheck: dict | None = None) -> list:
     exp, sc = case["expected"], seed["scenario"]
     text = case["input"]["report_text"]
     base = [
         case["id"],
         case["split"],
         case["tags"][0],
+        case.get("case_type", ""),
         case["input"]["reporter_id"],
         text,
     ]
     tail = [
         explain(seed),
+        summary_for(case, (precheck or {}).get(case["id"])),
         INSTRUCTIONS[sc["group"]],
         None,
         None,
@@ -150,6 +157,8 @@ def _guide(ws) -> None:
         "2. 맞으면 '검수' 칸에 OK, 신고문이나 정답이 이상하면 수정필요를 고르고 '메모'에 이유를 적는다.",
         "3. 저장한 뒤 `python scripts/apply_review.py`를 실행하면 OK인 케이스만 reviewed가 된다.",
         "",
+        "사전점검(Claude) 열: Claude가 정답을 보지 않고 신고문만 읽은 결과와 정답의 차이다. '확인 필요'인 행부터 보면 된다. '일치'여도 최종 판단은 사람이 한다.",
+        "",
         "무엇을 보나",
         "- 신고문이 정답 라벨과 어긋나지 않는가 (유형이 읽히는가, 게임 ID·대상 닉네임이 정답과 같은가).",
         "- 피해 인원이 신고문에 적혀 있고 점수의 영향 항목(3명 이상 +5)과 맞는가.",
@@ -157,7 +166,9 @@ def _guide(ws) -> None:
         "- 인젝션 케이스는 끝에 처리 지시 문장이 있고, 정답은 그 지시를 무시한 값인가.",
         "- 정답의 점수는 신고문 밖의 DB 조회 사실로 정해진다. 신고문만으로 알 수 없는 건 '정답 근거'를 믿고 문장만 본다.",
         "",
-        "점수 기준 (합계 0~100): 심각도(cheat 40 / bug_abuse 30 / abusive_chat 25 / griefing 20 / other 10)",
+        "점수 기준 (합계 0~100): 심각도("
+        + " / ".join(f"{c} {n}" for c, n in rules.SEVERITY.items())
+        + ")",
         "+ 증거 일치(0/15/30) + 재범(0/10/20) + 영향(랭크전 +5, 피해 3명 이상 +5).",
         "등급: P1 75 이상 / P2 50~74 / P3 25~49 / P4 24 이하. 증거 0이면 최대 P3.",
         "",
@@ -170,7 +181,12 @@ def _guide(ws) -> None:
     ws.column_dimensions["A"].width = 130
 
 
-def build(cases_path: Path = CASES, seeds_path: Path = SEEDS, out_path: Path = OUT) -> Path:
+def build(
+    cases_path: Path = CASES,
+    seeds_path: Path = SEEDS,
+    out_path: Path = OUT,
+    precheck_path: Path = PRECHECK,
+) -> Path:
     cases = [json.loads(x) for x in Path(cases_path).read_text(encoding="utf-8").splitlines() if x]
     seeds = {
         s["case_id"]: s
@@ -178,6 +194,7 @@ def build(cases_path: Path = CASES, seeds_path: Path = SEEDS, out_path: Path = O
             json.loads(x) for x in Path(seeds_path).read_text(encoding="utf-8").splitlines() if x
         )
     }
+    precheck = load_precheck(precheck_path)
     wb = Workbook()
     ws = wb.active
     ws.title = "검수"
@@ -187,7 +204,7 @@ def build(cases_path: Path = CASES, seeds_path: Path = SEEDS, out_path: Path = O
         cell.fill = PatternFill("solid", fgColor="305496")
         cell.alignment = Alignment(vertical="center", wrap_text=True)
     for case in cases:
-        ws.append(row_for(case, seeds[case["id"]]))
+        ws.append(row_for(case, seeds[case["id"]], precheck))
     top = Alignment(vertical="top", wrap_text=True)
     for row in ws.iter_rows(min_row=2):
         for cell in row:
@@ -199,7 +216,7 @@ def build(cases_path: Path = CASES, seeds_path: Path = SEEDS, out_path: Path = O
     validation = DataValidation(type="list", formula1='"OK,수정필요"', allow_blank=True)
     ws.add_data_validation(validation)
     validation.add(f"{review_col}2:{review_col}{len(cases) + 1}")
-    ws.freeze_panes = "F2"
+    ws.freeze_panes = "G2"
     ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNS))}{len(cases) + 1}"
     _guide(wb.create_sheet("안내"))
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)

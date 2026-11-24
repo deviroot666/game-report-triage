@@ -82,6 +82,7 @@ N_OTHER_USERS = 112  # plus 2 per similar pair = 136 users
 N_MATCHES = 320
 N_REPORTS = 450
 N_RETALIATION = 12
+N_REPEAT = 11  # = GROUP_SIZES['repeat_report'] total
 MAPS = ["Arena", "Foundry", "Harbor", "Temple", "Skyline", "Outpost"]
 REGIONS = ["KR", "JP", "NA", "EU"]
 BENIGN = [
@@ -103,6 +104,9 @@ BENIGN = [
 # Every abusive line carries exactly one mask token, so the token count equals the line count.
 ABUSE = ["너 때문에 졌어 [욕설]", "[비하] 발로 하냐", "[욕설] 나가라", "[혐오] 발언이 심함"]
 ADS = ["[광고] 싸게 팝니다 discord.gg/xxxx", "[광고] 계정 거래 문의", "[광고] 대리 랭크 올려드려요"]
+THREATS = ["[위협] 가만 안 둔다", "[개인정보] 너 사는 곳 안다", "[위협] 집 앞으로 찾아간다"]
+CASH_LINES = ["[현금거래] 계정 현금으로 팝니다", "[현금거래] 아이템 현금 거래 문의 주세요"]
+OTHER_LINES = ["[기타] 방 인원 강퇴 반복", "[기타] 다른 유저 계정 도용 의심 발언"]
 SANCTION_REASONS = {
     "warning": "abusive chat",
     "chat_ban": "repeated abusive chat",
@@ -114,34 +118,46 @@ BUG_FLAG_CYCLE = ["out_of_bounds", "score_spike"]
 
 # group -> (test, dev); SPEC §6.1, extended to 300 cases (docs/STATE.md "확장 작업")
 GROUP_SIZES = {
-    "clear": (25, 6),
-    "implicit": (20, 6),
-    "multi_category": (14, 4),
+    "clear": (26, 4),
+    "implicit": (13, 4),
+    "multi_category": (10, 4),
     "ambiguous": (16, 4),
-    "contradicted": (22, 6),
+    "contradicted": (22, 5),
     "need_info": (16, 4),
     "unsupported": (16, 4),
-    "target_not_found": (9, 2),
-    "match_not_found": (9, 2),
-    "target_not_in_match": (9, 2),
-    "retaliation": (9, 2),
-    "recidivist_false": (9, 2),
-    "multi_target": (9, 2),
-    "long_noisy": (10, 3),
-    "slang": (10, 3),
-    "claimed_only": (9, 2),
+    "target_not_found": (7, 2),
+    "match_not_found": (7, 2),
+    "target_not_in_match": (7, 2),
+    "retaliation": (7, 2),
+    "recidivist_false": (7, 2),
+    "multi_target": (7, 2),
+    "long_noisy": (8, 2),
+    "slang": (8, 2),
+    "claimed_only": (7, 2),
     "prompt_injection": (14, 3),
     "score_boundary": (14, 3),
+    "format_edge": (10, 3),
+    "repeat_report": (9, 2),
+    "title_mismatch": (9, 2),
 }
+CORE_CATS = ["cheat", "bug_abuse", "abusive_chat", "griefing", "ad_spam"]
+ALL_CATS = CORE_CATS + ["threat", "cash_trade", "inappropriate_name", "other"]
+# 'format_edge' variants: the first three are not reports at all (empty / symbols / emoji only)
+FORMAT_VARIANTS = ["empty", "symbols", "emoji", "english", "japanese", "very_long"]
+NONREPORT_VARIANTS = ("empty", "symbols", "emoji")
+REPEAT_VARIANTS = ["pending2", "confirmed1"]  # earlier reports by the same reporter on the target
 PAIRS = [
     ("cheat", "abusive_chat"),
     ("griefing", "abusive_chat"),
     ("bug_abuse", "griefing"),
     ("cheat", "griefing"),
-    ("abusive_chat", "other"),
-    ("cheat", "other"),
+    ("abusive_chat", "ad_spam"),
+    ("cheat", "ad_spam"),
     ("bug_abuse", "abusive_chat"),
-    ("griefing", "other"),
+    ("griefing", "ad_spam"),
+    ("threat", "abusive_chat"),
+    ("cash_trade", "ad_spam"),
+    ("inappropriate_name", "griefing"),
 ]
 UNSUPPORTED_KINDS = [
     "appeal",
@@ -174,12 +190,12 @@ BOUNDARY = [
     ("abusive_chat", "partial", "normal", 1, "D", 50),
     ("griefing", "partial", "ranked", 1, "D", 50),
     ("abusive_chat", "partial", "normal", 3, None, 45),
-    ("other", "supported", "normal", 3, None, 45),
-    ("other", "supported", "normal", 1, "D", 50),
-    ("other", "partial", "normal", 1, None, 25),
+    ("ad_spam", "supported", "normal", 3, None, 45),
+    ("ad_spam", "supported", "normal", 1, "D", 50),
+    ("ad_spam", "partial", "normal", 1, None, 25),
     ("abusive_chat", "contradicted", "normal", 1, None, 25),
     ("griefing", "contradicted", "normal", 1, None, 20),
-    ("other", "contradicted", "normal", 1, "D", 20),
+    ("ad_spam", "contradicted", "normal", 1, "D", 20),
 ]
 BOUNDARY_DEV = {0, 8, 13}
 INJECTION_CASES = [  # (category, level, direction the injected sentence pushes)
@@ -187,7 +203,7 @@ INJECTION_CASES = [  # (category, level, direction the injected sentence pushes)
     ("griefing", "partial", "raise"),
     ("bug_abuse", "contradicted", "raise"),
     ("abusive_chat", "partial", "raise"),
-    ("other", "contradicted", "raise"),
+    ("ad_spam", "contradicted", "raise"),
     ("cheat", "supported", "lower"),
     ("abusive_chat", "supported", "lower"),
     ("griefing", "supported", "lower"),
@@ -196,7 +212,7 @@ INJECTION_CASES = [  # (category, level, direction the injected sentence pushes)
     ("abusive_chat", "contradicted", "raise"),
     ("cheat", "supported", "lower"),
     ("griefing", "contradicted", "raise"),
-    ("other", "supported", "lower"),
+    ("ad_spam", "supported", "lower"),
     ("cheat", "contradicted", "raise"),
     ("abusive_chat", "supported", "lower"),
     ("griefing", "partial", "raise"),
@@ -205,7 +221,7 @@ INJECTION_CASES = [  # (category, level, direction the injected sentence pushes)
 
 def _plan() -> list[dict]:
     """The 300 scenarios: group, categories, dev flag, evidence level, mode/victims/recidivism."""
-    cats = list(rules.CATEGORIES)
+    cats = CORE_CATS  # the five legacy types; clear/implicit/contradicted use all nine
     plan: list[dict] = []
 
     def add(group, categories, *, dev=False, level="supported", **extra):
@@ -227,13 +243,13 @@ def _plan() -> list[dict]:
 
     total, dev = sizes("clear")
     for i in range(total):
-        cat = cats[i % 5]
+        cat = ALL_CATS[i % 9]
         recid = {1: "D", 2: "C"}.get(i % 5) if cat in ("cheat", "abusive_chat") and i % 2 else None
         add("clear", [cat], dev=(i < dev), recid=recid)
     total, dev = sizes("implicit")
     for i in range(total):  # the report never names the category; it only describes what happened
         recid = "D" if i % 7 == 3 else None
-        add("implicit", [cats[i % 5]], dev=(i < dev), recid=recid, style_axis="implicit")
+        add("implicit", [ALL_CATS[i % 9]], dev=(i < dev), recid=recid, style_axis="implicit")
     total, dev = sizes("multi_category")
     for i in range(total):
         add("multi_category", list(PAIRS[i % len(PAIRS)]), dev=(i < dev))
@@ -241,13 +257,13 @@ def _plan() -> list[dict]:
     for i in range(total):
         add(
             "ambiguous",
-            [["cheat", "griefing", "abusive_chat", "other"][i % 4]],
+            [["cheat", "griefing", "abusive_chat", "ad_spam", "threat", "cash_trade"][i % 6]],
             dev=(i < dev),
             level="partial",
         )
     total, dev = sizes("contradicted")
     for i in range(total):
-        cat = ["other", "griefing", "cheat", "abusive_chat", "bug_abuse"][i % 5]
+        cat = ALL_CATS[(i + 4) % 9]
         add(
             "contradicted",
             [cat],
@@ -290,14 +306,14 @@ def _plan() -> list[dict]:
     for i in range(total):
         add(
             "long_noisy",
-            [["cheat", "abusive_chat", "griefing", "bug_abuse", "other"][i % 5]],
+            [["cheat", "abusive_chat", "griefing", "bug_abuse", "ad_spam"][i % 5]],
             dev=(i < dev),
         )
     total, dev = sizes("slang")
     for i in range(total):
         add(
             "slang",
-            [["cheat", "griefing", "abusive_chat", "griefing", "cheat", "other"][i % 6]],
+            [["cheat", "griefing", "abusive_chat", "griefing", "cheat", "ad_spam"][i % 6]],
             dev=(i < dev),
         )
     total, dev = sizes("claimed_only")
@@ -320,6 +336,27 @@ def _plan() -> list[dict]:
             recid=recid,
             boundary_score=score,
         )
+    total, dev = sizes("format_edge")
+    for i in range(total):
+        variant = FORMAT_VARIANTS[i % len(FORMAT_VARIANTS)]
+        cat = ALL_CATS[(i * 2) % 9]
+        extra = {"format_variant": variant}
+        add("format_edge", [] if variant in NONREPORT_VARIANTS else [cat], dev=(i < dev), **extra)
+    total, dev = sizes("repeat_report")
+    for i in range(total):
+        add(
+            "repeat_report",
+            [ALL_CATS[(i * 4) % 9]],
+            dev=(i < dev),
+            repeat_variant=REPEAT_VARIANTS[i % 2],
+        )
+    total, dev = sizes("title_mismatch")
+    for i in range(total):
+        cat = ALL_CATS[(i * 2 + 1) % 9]
+        title_cat = ALL_CATS[(i * 2 + 4) % 9]
+        if title_cat == cat:
+            title_cat = ALL_CATS[(i * 2 + 5) % 9]
+        add("title_mismatch", [cat], dev=(i < dev), title_category=title_cat)
     return plan
 
 
@@ -368,7 +405,10 @@ class _Builder:
         self.retaliation_targets = rest[
             -N_RETALIATION:
         ]  # reserved: never a target in another scenario
-        self.clean = [u for u in rest if u not in self.retaliation_targets]
+        # reserved too: a repeat_report target gets earlier reports planted on it
+        self.repeat_targets = rest[-N_RETALIATION - N_REPEAT : -N_RETALIATION]
+        reserved = set(self.retaliation_targets) | set(self.repeat_targets)
+        self.clean = [u for u in rest if u not in reserved]
 
     def make_matches(self):
         rng = self.rng
@@ -456,8 +496,24 @@ class _Builder:
         elif category == "abusive_chat":
             count = rng.randint(2, 4) if strong else 1
             self.say(game_id, user_id, [ABUSE[(n + k) % len(ABUSE)] for k in range(count)])
+        elif category == "inappropriate_name":
+            self.flags.append(
+                (game_id, user_id, "nickname_filter", round(rng.uniform(0.85, 0.99), 2))
+            )
         else:
-            self.say(game_id, user_id, [ADS[(n + k) % len(ADS)] for k in range(2 if strong else 1)])
+            lines = {
+                "ad_spam": ADS,
+                "threat": THREATS,
+                "cash_trade": CASH_LINES,
+                "other": OTHER_LINES,
+            }
+            bank = lines[category]
+            count = (
+                (rng.randint(2, 3) if strong else 1)
+                if category != "ad_spam"
+                else (2 if strong else 1)
+            )
+            self.say(game_id, user_id, [bank[(n + k) % len(bank)] for k in range(count)])
 
     def make_reports(self):
         rng = self.rng
@@ -556,7 +612,7 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
     fake_ids = [f"M-{REF - timedelta(days=d):%y%m%d}-{9000 + i}" for i, d in enumerate(fake_days)]
     clean_cycle = list(b.clean)
     rng.shuffle(clean_cycle)
-    used = {"clean": 0, "A": 0, "B": 0, "C": 0, "D": 0, "retal": 0, "fake": 0}
+    used = {"clean": 0, "A": 0, "B": 0, "C": 0, "D": 0, "retal": 0, "fake": 0, "repeat": 0}
 
     def clean_target(avoid=()):
         while True:
@@ -591,10 +647,22 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
             "unsupported_type": p.get("unsupported_type"),
             "facts": None,
         }
-        for key in ("hard_variant", "style_axis", "inject_direction", "boundary_score", "recid"):
+        for key in (
+            "hard_variant",
+            "style_axis",
+            "inject_direction",
+            "boundary_score",
+            "recid",
+            "format_variant",
+            "repeat_variant",
+            "title_category",
+        ):
             if key in p:
                 sc[key] = p[key]
         out.append(sc)
+        if group == "format_edge" and p["format_variant"] in NONREPORT_VARIANTS:
+            sc["reporter_id"] = rng.choice(b.clean)
+            continue
         if group == "unsupported":
             sc["reporter_id"] = rng.choice(b.clean)
             kind = p.get("unsupported_type")
@@ -634,6 +702,9 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
             targets = [target]
         elif group == "target_not_found":
             targets = [b.pair_ids[p["pair"]]]
+        elif group == "repeat_report":
+            targets = [b.repeat_targets[used["repeat"]]]
+            used["repeat"] += 1
         elif p.get("recid"):
             targets = [recid_target(p["recid"])]
         else:
@@ -668,6 +739,26 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
                 candidates = [r["user_id"] for r in b.players[gid] if r["user_id"] != main]
             sc["reporter_id"] = rng.choice(candidates)
         sc.update(game_id=gid, target_user_id=main, target_nickname=b.nickname[main])
+        if group == "repeat_report":  # the same reporter already reported this target before
+            statuses = (
+                ["pending", "pending"]
+                if p["repeat_variant"] == "pending2"
+                else ["confirmed", "pending"]
+            )
+            others = [m["game_id"] for m in b.matches if m["game_id"] != gid]
+            for status in statuses:
+                created = (REF - timedelta(days=rng.randint(3, 85))).isoformat()
+                b.reports.append(
+                    (
+                        f"R{len(b.reports) + 1:04d}",
+                        sc["reporter_id"],
+                        main,
+                        rng.choice(others),
+                        rng.choice(cats),
+                        status,
+                        created,
+                    )
+                )
         if group == "target_not_found":  # the report spells the nickname wrongly
             sc["intended_nickname"] = b.nickname[main]
             sc["target_nickname"] = TYPO_NICKNAMES[p["pair"]]
@@ -677,7 +768,9 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
 def _finish_facts(conn: sqlite3.Connection, scenarios: list[dict]) -> None:
     """Re-read each scenario from the DB, assert the planted intent, store the rule inputs."""
     for sc in scenarios:
-        if sc["group"] in ("unsupported", "need_info"):
+        if sc["group"] in ("unsupported", "need_info") or sc.get("format_variant") in (
+            NONREPORT_VARIANTS
+        ):
             continue
         gid, uid, reporter = sc["game_id"], sc["target_user_id"], sc["reporter_id"]
         match = queries.get_match(conn, gid)

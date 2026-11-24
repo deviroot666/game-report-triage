@@ -5,7 +5,14 @@ import pytest
 
 from db import seed
 from scripts import build_cases, build_seeds, gen_cases
-from scripts.gen_cases import spec_for, validate, write_one
+from scripts.gen_cases import spec_for, write_one
+from scripts.gen_cases import validate as _validate
+
+TITLE = "신고합니다 제목"
+
+
+def validate(body, spec, title=TITLE):
+    return _validate(body, spec, title)
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +48,7 @@ class Stub:
         self.prompts.append(messages[0]["content"])
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         text = answer(messages[0]["content"]) if callable(answer) else answer
-        return SimpleNamespace(parsed_json={"report_text": text})
+        return SimpleNamespace(parsed_json={"title": TITLE, "report_text": text})
 
 
 def test_spec_requires_identifiers_and_the_victim_count(seeds):
@@ -147,7 +154,11 @@ def test_a_failing_text_is_rewritten_with_the_problems_listed(seeds):
         "필수 정보가 하나도 없는 짧은 글이지만 길이는 충분히 길게 씁니다 정말로요.", compliant(spec)
     )
     rec = write_one(stub, row, "sonnet")
-    assert rec["attempts"] == 2 and not rec["fallback"] and rec["text"] == compliant(spec)
+    assert (
+        rec["attempts"] == 2
+        and not rec["fallback"]
+        and rec["text"] == build_cases.assemble(TITLE, compliant(spec))
+    )
     assert "이전 시도의 문제" not in stub.prompts[0]
     assert "이전 시도의 문제" in stub.prompts[1] and "필수 문자열" in stub.prompts[1]
     assert rec["seed_hash"] == build_cases.seed_hash(row)
@@ -230,3 +241,95 @@ def test_a_changed_generator_version_makes_every_cached_text_stale(seeds, monkey
     before = build_cases.seed_hash(rows[0])
     monkeypatch.setattr(build_cases, "GEN_VERSION", build_cases.GEN_VERSION + 1)
     assert build_cases.seed_hash(rows[0]) != before
+
+
+def test_every_seed_group_has_a_spec_and_every_category_has_patterns(seeds):
+    _, rows = seeds
+    for row in rows:
+        if row["scenario"].get("format_variant") in build_cases.NONREPORT_TEXT:
+            continue  # never written by the model
+        spec_for(row)  # raises on a group or category the writer prompt does not know
+    for category in rules_categories():
+        assert category in gen_cases.OFFTOPIC and category in gen_cases.HAPPENED
+        assert category in gen_cases.IMPLICIT and category in gen_cases.IMPLICIT_BANNED
+
+
+def rules_categories():
+    from domain import rules
+
+    return rules.CATEGORIES
+
+
+def test_title_mismatch_needs_a_title_naming_the_other_type_and_a_clean_body(seeds):
+    _, rows = seeds
+    row = first(rows, "title_mismatch")
+    spec = spec_for(row)
+    assert spec["title_keywords"]
+    body = compliant(spec)
+    assert any("제목에 지시된" in p for p in validate(body, spec, "그냥 신고합니다"))
+    keyword = spec["title_keywords"][0].replace("(?!심)", "").replace("(?i)", "")
+    assert validate(body, spec, f"{keyword} 신고합니다") == []  # the title may name another type
+    stray = row["scenario"]["title_category"]
+    assert stray not in row["scenario"]["categories"]
+
+
+def test_every_normal_report_needs_a_title_and_a_sane_title_length(seeds):
+    _, rows = seeds
+    spec = spec_for(first(rows, "clear"))
+    body = compliant(spec)
+    assert any("제목이 없음" in p for p in validate(body, spec, ""))
+    assert any("제목 길이" in p for p in validate(body, spec, "가" * 61))
+
+
+def test_the_title_of_a_need_info_case_must_not_leak_the_identifier(seeds):
+    _, rows = seeds
+    row = first(rows, "need_info", omit="target_user")
+    spec = spec_for(row)
+    nick = row["scenario"]["target_nickname"]
+    assert any("닉네임이 들어 있음" in p for p in validate(compliant(spec), spec, f"{nick} 신고"))
+
+
+def test_foreign_language_reports_are_english_or_japanese_only_with_a_victim_number(seeds):
+    _, rows = seeds
+    row = first(rows, "format_edge", format_variant="english")
+    spec = spec_for(row)
+    sc = row["scenario"]
+    assert f"{sc['victims']}명" not in spec["required"]
+    good = (
+        f"Match {sc['game_id']}: {sc['target_nickname']} was cheating. "
+        f"{sc['victims']} players saw it."
+    )
+    assert validate(good, spec, "Cheating report") == []
+    assert any(
+        "한국어" in p for p in validate(good + " 확인 부탁드립니다", spec, "Cheating report")
+    )
+    no_count = f"Match {sc['game_id']}: {sc['target_nickname']} was cheating, please check it."
+    assert any("피해 인원" in p for p in validate(no_count, spec, "Cheating report"))
+
+
+def test_a_very_long_report_must_really_be_long(seeds):
+    _, rows = seeds
+    row = first(rows, "format_edge", format_variant="very_long")
+    spec = spec_for(row)
+    short = compliant(spec)
+    assert any("길이" in p for p in validate(short, spec))
+    long = short + " " + "그날은 정말 힘든 하루였고 이야기가 길어졌습니다. " * 120
+    assert validate(long, spec) == []
+
+
+def test_non_report_format_cases_are_never_sent_to_the_writer(seeds):
+    _, rows = seeds
+    for variant, text in (("empty", ""), ("symbols", build_cases.NONREPORT_TEXT["symbols"])):
+        row = first(rows, "format_edge", format_variant=variant)
+        stub = Stub("should not be called")
+        rec = write_one(stub, row, "sonnet")
+        assert stub.prompts == [] and rec["text"] == text and not rec["fallback"]
+        assert row["expected"] == {"status": "unsupported"}
+
+
+def test_repeat_report_tells_the_writer_not_to_mention_dismissals(seeds):
+    _, rows = seeds
+    row = first(rows, "repeat_report")
+    spec = spec_for(row)
+    assert any("기각" in f for f in spec["forbidden"])
+    assert any("전에도 신고" in line for line in spec["lines"])

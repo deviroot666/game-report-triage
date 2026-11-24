@@ -5,7 +5,17 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from triage_core.schemas import BaseExtraction
 
-Category = Literal["cheat", "bug_abuse", "abusive_chat", "griefing", "other"]
+Category = Literal[
+    "cheat",
+    "threat",
+    "bug_abuse",
+    "cash_trade",
+    "abusive_chat",
+    "griefing",
+    "inappropriate_name",
+    "ad_spam",
+    "other",
+]
 Flag = Literal[
     "target_not_found",
     "match_not_found",

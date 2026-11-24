@@ -11,6 +11,10 @@ CHEAT_FLAGS = ("aim_snap", "wall_trace", "speed_hack")
 BUG_FLAGS = ("out_of_bounds", "score_spike")
 ABUSE_TOKENS = ("[욕설]", "[비하]", "[혐오]")
 AD_TOKEN = "[광고]"
+THREAT_TOKENS = ("[위협]", "[개인정보]")
+CASH_TOKEN = "[현금거래]"
+OTHER_TOKEN = "[기타]"
+NAME_FLAGS = ("nickname_filter",)
 
 
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
@@ -134,4 +138,8 @@ def player_stats(conn: sqlite3.Connection, game_id: str, user_id: str) -> dict |
         "bug_flags": sum(1 for f in flags if f in BUG_FLAGS),
         "abuse_tokens": sum(m.count(t) for m in messages for t in ABUSE_TOKENS),
         "ad_tokens": sum(m.count(AD_TOKEN) for m in messages),
+        "threat_tokens": sum(m.count(t) for m in messages for t in THREAT_TOKENS),
+        "cash_tokens": sum(m.count(CASH_TOKEN) for m in messages),
+        "other_tokens": sum(m.count(OTHER_TOKEN) for m in messages),
+        "name_flags": sum(1 for f in flags if f in NAME_FLAGS),
     }

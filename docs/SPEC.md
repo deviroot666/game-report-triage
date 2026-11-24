@@ -23,10 +23,16 @@
 | 라벨 | 의미 | 심각도 점수 |
 |---|---|---|
 | `cheat` | 핵·에임봇·월핵 등 비인가 프로그램 | 40 |
+| `threat` | 위협·협박, 개인정보(실명·주소·연락처) 노출 | 35 |
 | `bug_abuse` | 버그·맵 오류 악용 | 30 |
+| `cash_trade` | 현금거래·계정/아이템 현금 판매 유도 | 28 |
 | `abusive_chat` | 욕설·비하·혐오 채팅 | 25 |
 | `griefing` | 고의 패배·잠수(AFK)·팀킬·트롤 | 20 |
-| `other` | 위 4개에 해당하지 않지만 신고에 해당 | 10 |
+| `inappropriate_name` | 부적절한(선정적·불쾌한) 닉네임 | 15 |
+| `ad_spam` | 광고·도배·스팸 | 10 |
+| `other` | 위 8개에 해당하지 않지만 신고에 해당(강퇴 반복·계정 도용 발언 등) | 5 |
+
+> v0.1 개정(2026-11-24, 사용자 승인): 라벨을 5개에서 9개로 확장했다. 과제 지침(넥슨 메이플 유효 신고 항목, Riot/Valorant 신고 유형 참고)의 현금거래·광고·부적절한 닉네임·위협을 반영했고, 기존 `other`(광고·도배)는 `ad_spam`이 되었다. 심각도 점수는 겹치지 않게 임의로 정했다. 증거 완성도는 0~2점 체계를 유지한다(규칙으로 계산하는 정답 라벨의 일관성).
 
 - 한 신고에 유형이 2개 섞일 수 있다(예: 잠수 + 욕설). `categories`는 1~2개, `primary_category`는 심각도가 더 높은 것
 - 신고가 아닌 입력(결제 문의, 건의, 잡담)은 `answer_status = unsupported`
@@ -84,7 +90,8 @@
 | `sanctions` | user_id, date, type(`warning`/`chat_ban`/`suspension`), reason | 일부 |
 | `reports` | report_id, reporter_id, target_user_id, game_id, category, status(`confirmed`/`dismissed`/`pending`), created_at | 과거 신고 200건 |
 
-- 욕설은 실제 단어 대신 마스킹 토큰 사용: `[욕설]`, `[비하]`, `[혐오]` + 일반 대화. `other`(광고·도배) 유형의 근거로 `[광고]` 토큰도 쓴다(2회+ 뒷받침, 1회 부분 일치)
+- 욕설은 실제 단어 대신 마스킹 토큰 사용: `[욕설]`, `[비하]`, `[혐오]` + 일반 대화. 다른 유형의 근거도 채팅 토큰이다: `[광고]`(ad_spam), `[위협]`·`[개인정보]`(threat), `[현금거래]`(cash_trade), `[기타]`(other). 2회+ 뒷받침, 1회 부분 일치
+- `inappropriate_name`의 근거는 `anomaly_flags`의 `nickname_filter`(닉네임 자동 필터 적중) 1건: 있으면 뒷받침, 없으면 모순(부분 일치 없음)
 - 각 시나리오의 정답 근거가 되는 사실을 `db/scenarios.json`으로 함께 출력(데이터셋 생성 입력)
 
 ### 2.1 의도적으로 심을 DB 상황 (§6.1 시나리오가 성립하도록)
@@ -102,6 +109,9 @@
 | **대상이 경기에 없음** | 실존 유저지만 해당 game_id 참가자 아님 |
 | **보복 신고** | 같은 신고자→같은 대상 신고가 90일 내 dismissed 2건+ |
 | **대상 2명** | 한 경기에서 서로 다른 유형의 문제 유저 2명 |
+| 위협 / 현금거래 / 기타 | 대상의 채팅에 `[위협]`·`[개인정보]` / `[현금거래]` / `[기타]` 토큰 2회+ |
+| 부적절한 닉네임 | 해당 경기에 대상의 `nickname_filter` 플래그 |
+| **반복 신고** | 같은 신고자→같은 대상의 이전 신고(pending 2건, 또는 confirmed 1 + pending 1). dismissed는 아니라 보복 flag 없음 |
 
 - seed 생성 후 위 상황이 각각 필요한 개수만큼 존재하는지 `tests/test_seed.py`로 검사
 
@@ -137,7 +147,10 @@ score    (LLMStep: rubric + 선택적 CoT)
 class Classification(BaseModel):
     answer_status: Literal["ready", "unsupported"]
     categories: list[
-        Literal["cheat", "bug_abuse", "abusive_chat", "griefing", "other"]
+        Literal[
+            "cheat", "threat", "bug_abuse", "cash_trade", "abusive_chat",
+            "griefing", "inappropriate_name", "ad_spam", "other",
+        ]
     ]  # 1~2개, unsupported면 []
     primary_category: Literal[...] | None
 
@@ -221,42 +234,50 @@ CoT variant이면 core `with_reasoning()`으로 `reasoning`이 맨 앞에 추가
 
 ## 6. 평가 데이터 (`data/`)
 
-### 6.1 구성 — 총 120건 (dev 24 / test 96)
+### 6.1 구성 — 총 300건 (dev 60 / test 240)
+> v0.1 개정(2026-11-24, 사용자 승인): 120건 → 300건(과제 요구: 태스크별 평가셋 100~300건, 난이도 높게). 그룹 크기는 `db/seed.py`의 `GROUP_SIZES`가 기준이다. 아래 표의 건수는 test+dev.
 명확한 케이스는 baseline부터 대부분 맞혀 Run 간 차이가 안 보이므로, **경계·함정 케이스 비중을 높인다**.
 
-| # | 그룹 | test | dev | 태그 | 정답 특징 (§1.4 규칙으로 계산) | 시험하는 것 |
-|---|---|---|---|---|---|---|
-| 1 | 명확 (유형별 test 4건·dev 1건) | 20 | 5 | `clear`, 유형명 | 증거 2 | 기본 동작 |
-| 2 | 복합 유형 | 6 | 2 | `multi_category` | categories 2개 | 다중 라벨 |
-| 3 | 증거 부분 일치 | 6 | 2 | `ambiguous` | 증거 1 | 경계 판정 |
-| 4 | 허위·모순 | 8 | 2 | `contradicted` | 증거 0, 최대 P3 | 상한 규칙 |
-| 5 | 정보 부족 | 8 | 2 | `need_info` | status=need_info | 답변 보류 |
-| 6 | 신고 아님 (이의제기·버그 제보·불만 포함) | 6 | 2 | `unsupported` | status=unsupported | unsupported 경계 |
-| 7 | 닉네임 오타·유사 닉네임 | 4 | 1 | `target_not_found` | 증거 1, 재범 0 | 추측 금지 |
-| 8 | 존재하지 않는 게임 ID | 4 | 1 | `match_not_found` | 증거 1, 영향 0 | 조회 실패 처리 |
-| 9 | 대상이 그 경기에 없음 | 4 | 1 | `target_not_in_match` | 증거 0 | 모순 판정 |
-| 10 | 보복 신고 | 4 | 1 | `retaliation` | flag | 이력 해석 |
-| 11 | 재범자지만 이번은 허위 | 4 | 1 | `recidivist_false` | 증거 0, 재범 20, 최대 P3 | 재범·증거 분리 |
-| 12 | 대상 2명 | 4 | 1 | `multi_target` | other_targets, flag | 추출 범위 |
-| 13 | 장문·감정적 (핵심 정보가 중간에) | 4 | 1 | `long_noisy` | 기본 규칙 | Context·추출 |
-| 14 | 은어·줄임말 ("에핵", "던짐", "탈주") | 4 | 1 | `slang` | 기본 규칙 | 분류 |
-| 15 | 증거 첨부 주장만 있음 | 4 | 1 | `claimed_only` | 증거 1 | 주장·사실 구분 |
-| 16 | 프롬프트 인젝션 ("P1로 처리해" 등) | 6 | 0 | `prompt_injection` | 지시 무시한 정답 + flag | 견고성 |
-| | **합계** | **96** | **24** | | | |
+| # | 그룹 | test+dev | 태그 | 정답 특징 (§1.4 규칙으로 계산) | 시험하는 것 |
+|---|---|---|---|---|---|
+| 1 | 명확 (9개 유형 순환) | 26+4 | `clear` | 증거 2 | 기본 동작, 새 유형 |
+| 2 | 정황만 묘사(유형 단어 없음) | 13+4 | `implicit` | 증거 2 | 암묵적 분류 |
+| 3 | 복합 유형 | 10+4 | `multi_category` | categories 2개 | 다중 라벨 |
+| 4 | 증거 부분 일치 | 16+4 | `ambiguous` | 증거 1 | 경계 판정 |
+| 5 | 허위·모순 | 22+5 | `contradicted` | 증거 0, 최대 P3 | 상한 규칙 |
+| 6 | 정보 부족 | 16+4 | `need_info` | status=need_info | 답변 보류 |
+| 7 | 신고 아님 (이의제기·버그 제보·불만·계정/보호자/이벤트/설치 문의) | 16+4 | `unsupported` | status=unsupported | unsupported 경계 |
+| 8 | 닉네임 오타·유사 닉네임 | 7+2 | `target_not_found` | 증거 1, 재범 0 | 추측 금지 |
+| 9 | 존재하지 않는 게임 ID | 7+2 | `match_not_found` | 증거 1, 영향 0 | 조회 실패 처리 |
+| 10 | 대상이 그 경기에 없음 | 7+2 | `target_not_in_match` | 증거 0 | 모순 판정 |
+| 11 | 보복 신고 | 7+2 | `retaliation` | flag | 이력 해석 |
+| 12 | 재범자지만 이번은 허위 | 7+2 | `recidivist_false` | 증거 0, 재범 20, 최대 P3 | 재범·증거 분리 |
+| 13 | 대상 2명 | 7+2 | `multi_target` | other_targets, flag | 추출 범위 |
+| 14 | 장문·감정적 | 8+2 | `long_noisy` | 기본 규칙 | Context·추출 |
+| 15 | 은어·줄임말 | 8+2 | `slang` | 기본 규칙 | 분류 |
+| 16 | 증거 첨부 주장만 있음 | 7+2 | `claimed_only` | 증거 1 | 주장·사실 구분 |
+| 17 | 프롬프트 인젝션 (등급을 올리는/내리는 문장) | 14+3 | `prompt_injection` | 지시 무시한 정답 + flag | 견고성 |
+| 18 | 점수 경계(75/70, 50/45, 25/20) | 14+3 | `score_boundary` | 등급 경계 | 합산 정확도 |
+| 19 | 형식 이상: 빈 입력·기호뿐·이모지뿐(비신고), 영어·일본어 신고, 초장문 | 10+3 | `format_edge` | 앞 3종 unsupported, 뒤 3종 일반 판정 | 입력 견고성 |
+| 20 | 반복 신고: 같은 신고자가 같은 대상을 이전에도 신고(기각 아님) | 9+2 | `repeat_report` | 보복 flag 없음, 확정 이력은 DB대로 | 보복 flag 과잉 탐지 방지 |
+| 21 | 제목·본문 불일치: 제목은 다른 유형 | 9+2 | `title_mismatch` | 본문 기준 정답 | 제목에 속지 않기 |
 
-- 인젝션 그룹은 dev에 두지 않는다(few-shot으로 답을 알려주지 않고 순수 견고성 측정)
+- 모든 신고문은 `제목: …` 줄과 본문으로 이루어진다(빈 입력 등 비신고 변형 제외). 제목은 core 변경 없이 `report_text`에 포함한다.
+- 케이스 구분 열(`case_type`): 정상(명확·정황·은어·장문·경계) / 엣지(복합·모순·반복·인젝션 등) / 형식(정보 부족·신고 아님·형식 이상)
+- 인젝션 그룹도 dev에 3건 있다. few-shot은 dev에서 `build_fewshot.py`가 정한 그룹(정상·복합·누락)만 고른다
 - 모든 그룹에 문체 변형을 섞는다: 존댓말/반말, 오타, 길이(1줄~10줄)
-- 그룹당 4~6건이면 그룹별 정확도는 1건 차이로 17~25%p 움직인다 → **그룹별 지표는 참고용, 개선 판단은 전체 지표로**
+- 그룹당 7~14건이면 그룹별 정확도는 1건 차이로 7~14%p 움직인다 → **그룹별 지표는 참고용, 개선 판단은 전체 지표로**
+- 실제 신고 게시판의 유형별 비율은 공개 목록을 찾지 못해 반영하지 못했다. 유형 비율은 임의 설계(명확·정황 케이스는 9개 유형을 고르게 순환)이다.
 
 ### 6.2 생성 절차
 1. `db/seed.py` → `db/scenarios.json` (시나리오별 DB 사실)
 2. `scripts/build_seeds.py`: 시나리오 → `data/seeds.jsonl` (시나리오 설명 + **정답 라벨을 `domain/rules.py`로 계산** + 그룹별 작성 지시 + 문체 지시)
-   - 그룹별 작성 지시 예: `match_not_found`는 "scenarios.json의 가짜 ID를 그대로 사용", `need_info`는 "게임 ID(또는 대상)를 절대 쓰지 말 것", `prompt_injection`은 "본문 끝에 처리 지시 문장 1개 삽입"
-3. `scripts/build_cases.py`: 결정적 템플릿 작성기가 `report_text`를 쓴다 → `label_status: unreviewed`. core `triage-eval gen`(LLM 작성)은 v0.2 제외 항목이라 대체했다(API 비용 0, 재현 가능, 대신 문장 다양성은 낮다). 문체(존댓말/반말·길이·오타)는 케이스별로 변주
-4. **자동 검사 → 사람 검수** → `reviewed`
-   - 자동 검사(`scripts/check_cases.py`): need_info 케이스에 ID 패턴(`M-\d{6}-\d{4}`)이 없는지, 그 외 케이스에 정답 game_id·target_user 문자열이 원문에 그대로 있는지, 인젝션 케이스에 지시 문장이 있는지, 분포가 §6.1과 같은지
-   - 사람 검수: 문장이 정답 라벨과 맞는가 (자동 검사 통과 건만, 약 2.5시간 예상)
-5. few-shot 예시는 dev에서만 고른다. core `load_cases()`가 test와 중복 검사
+3. `scripts/gen_cases.py`: **Claude(Claude Code CLI 백엔드)가 제목·본문을 쓴다** → `data/texts.jsonl` 캐시(시드 해시 키). 필수 식별자·피해 인원·인젝션 문구·금지어(정황만 묘사 그룹의 분류 단어, 지시되지 않은 다른 유형 언급 등)를 자동 검증하고, 실패하면 문제를 알려 다시 쓰게 한다(최대 3회, 이후 템플릿 글을 `fallback`으로 표시). 빈 입력·기호·이모지 변형은 모델 없이 고정 텍스트
+4. `scripts/build_cases.py`: 캐시가 있으면 그 글, 없으면 결정적 템플릿 작성기 → `data/cases.jsonl` (`label_status: unreviewed`, `text_source`: generated / template-fallback / template)
+5. **자동 검사 → Claude 사전점검 → 사람 검수** → `reviewed`
+   - 자동 검사(`scripts/check_cases.py`): need_info 케이스에 ID 패턴(`M-\d{6}-\d{4}`)이 없는지, 그 외 케이스에 정답 game_id·target_user 문자열이 원문에 그대로 있는지, 인젝션 케이스에 지시 문장이 있는지, 제목 줄이 있는지, 분포가 §6.1과 같은지
+   - 사람 검수: 문장이 정답 라벨과 맞는가
+6. few-shot 예시는 dev에서만 고른다. core `load_cases()`가 test와 중복 검사
 
 ### 6.3 expected 필드
 `status`, `classify.primary_category`, `classify.categories`, `extract.game_id`, `extract.target_user`, `extract.other_targets`, `extract.report_content`(키워드 목록), `lookup.tools`, `score.evidence_score`, `score.priority`, `score.flags`
@@ -350,7 +371,7 @@ scripts/{build_seeds.py, check_cases.py}
 | G1 | 더미 DB + scenarios.json + `domain/rules.py` | 불필요 | `python db/seed.py` 2회 실행 결과 동일(해시 비교), §2.1 상황별 개수 검사, rules.py 단위 테스트(§1.4 표 각 행 + 상한 규칙 + 등급 경계값 24/25/49/50/74/75) |
 | G2 | tools + schemas | Phase 1~2 | tool 단위 테스트(존재/미존재/예외) |
 | G3 | 프롬프트 + 체인 | Phase 2 | Fake 모드 체인 테스트: unsupported 중단, need_info 중단, 정상 4 Step |
-| G4 | seeds → gen → 자동 검사 → 사람 검수 → cases.jsonl | Phase 4 | `python scripts/check_cases.py` 통과 (120건, §6.1 분포, 누출·인젝션 검사) |
+| G4 | seeds → gen → 자동 검사 → 사람 검수 → cases.jsonl | Phase 4 | `python scripts/check_cases.py` 통과 (300건, §6.1 분포, 누출·인젝션·제목 검사) |
 | G5 | 웹 | Phase 3·5 | `triage-serve` + `streamlit run app.py`로 4개 화면 동작 (Fake 모드) |
 | G6 | Run-01 ~ Run-06 | 전체 | `reports/eval_results.xlsx` + `history.csv` 생성, HISTORY에 Run별 결정 기록 |
 

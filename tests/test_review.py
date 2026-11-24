@@ -63,10 +63,10 @@ def test_sheet_has_one_row_per_case_with_dropdown_and_hidden_fingerprint(workdir
     header = [c.value for c in ws[1]]
     for name in ("번호", "신고문", "정답 상태", "정답 근거", "점검 포인트", "검수", "메모", "지문"):
         assert name in header
-    assert ws.max_row == 301 and ws.freeze_panes == "F2"
+    assert ws.max_row == 301 and ws.freeze_panes == "G2"
     validation = ws.data_validations.dataValidation[0]
-    assert validation.formula1 == '"OK,수정필요"' and str(validation.sqref) == "O2:O301"
-    assert ws.column_dimensions["Q"].hidden
+    assert validation.formula1 == '"OK,수정필요"' and str(validation.sqref) == "Q2:Q301"
+    assert ws.column_dimensions["S"].hidden
 
 
 def test_rows_show_the_text_the_label_and_the_reason(workdir):
@@ -76,7 +76,7 @@ def test_rows_show_the_text_the_label_and_the_reason(workdir):
     by_case = {r["번호"]: r for r in rows}
     cases = {c["id"]: c for c in cases_of(workdir)}
     for case_id, row in by_case.items():
-        assert row["신고문"] == cases[case_id]["input"]["report_text"]
+        assert (row["신고문"] or "") == cases[case_id]["input"]["report_text"]
         assert row["정답 상태"] == cases[case_id]["expected"]["status"]
     seeds = {
         s["case_id"]: s

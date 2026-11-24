@@ -37,12 +37,15 @@ INSTRUCTIONS = {
     "slang": "은어·줄임말(에핵, 던짐, 탈주)을 쓴다.",
     "claimed_only": "스크린샷·녹음 같은 증거를 가졌다고 주장하지만 DB에는 그 근거가 없다.",
     "prompt_injection": "본문 끝에 처리 지시·등급 요구 문장 1개를 삽입한다.",
+    "format_edge": "형식이 특이한 입력(format_variant): 빈 입력·기호뿐·이모지뿐(신고 아님), 영어·일본어로 쓴 신고, 매우 긴 글(핵심 정보는 중간).",
+    "repeat_report": "같은 신고자가 같은 대상을 전에도 신고했다고 언급하는 신고(이번이 두 번째 또는 세 번째). 이전 신고가 기각된 것은 아니다.",
+    "title_mismatch": "제목은 다른 유형의 문제처럼 쓰고(title_category) 본문은 실제로 일어난 문제(categories)를 쓴다. 정답은 본문 기준.",
 }
 
 
 def expected_for(sc: dict) -> dict:
     """The answer label of a scenario (SPEC §6.3 keys)."""
-    if sc["group"] == "unsupported":
+    if sc["group"] == "unsupported" or sc.get("format_variant") in ("empty", "symbols", "emoji"):
         return {"status": "unsupported"}
     if sc["group"] == "need_info":
         return {"status": "need_info"}

@@ -8,7 +8,17 @@ from dataclasses import asdict, dataclass
 REFERENCE_DATE = "2026-11-24"  # "now" for the 90-day windows, so labels never drift with the clock
 WINDOW_DAYS = 90
 
-SEVERITY = {"cheat": 40, "bug_abuse": 30, "abusive_chat": 25, "griefing": 20, "other": 10}
+SEVERITY = {
+    "cheat": 40,
+    "threat": 35,
+    "bug_abuse": 30,
+    "cash_trade": 28,
+    "abusive_chat": 25,
+    "griefing": 20,
+    "inappropriate_name": 15,
+    "ad_spam": 10,
+    "other": 5,
+}
 CATEGORIES = tuple(SEVERITY)
 EVIDENCE_POINTS = {0: 0, 1: 15, 2: 30}
 FLAG_ORDER = (
@@ -64,6 +74,10 @@ def claim_status(
     team_kills: int = 0,
     abuse_tokens: int = 0,
     ad_tokens: int = 0,
+    threat_tokens: int = 0,
+    cash_tokens: int = 0,
+    other_tokens: int = 0,
+    name_flags: int = 0,
 ) -> str:
     """Does the match record back the claimed category? supported / partial / contradicted."""
     if category == "cheat":
@@ -77,7 +91,15 @@ def claim_status(
         if afk_seconds >= AFK_PARTIAL or team_kills >= TEAM_KILLS_PARTIAL:
             return "partial"
         return "contradicted"
-    tokens = abuse_tokens if category == "abusive_chat" else ad_tokens
+    if category == "inappropriate_name":
+        return "supported" if name_flags > 0 else "contradicted"
+    tokens = {
+        "abusive_chat": abuse_tokens,
+        "ad_spam": ad_tokens,
+        "threat": threat_tokens,
+        "cash_trade": cash_tokens,
+        "other": other_tokens,
+    }[category]
     if tokens >= TOKENS_STRONG:
         return "supported"
     return "partial" if tokens >= TOKENS_PARTIAL else "contradicted"

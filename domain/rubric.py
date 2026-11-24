@@ -8,10 +8,14 @@ from domain import rules
 
 _CATEGORY_NAMES = {
     "cheat": "핵·에임봇 등 비인가 프로그램",
+    "threat": "위협·협박·개인정보 노출",
     "bug_abuse": "버그·맵 오류 악용",
+    "cash_trade": "현금거래·계정 거래",
     "abusive_chat": "욕설·비하·혐오 채팅",
     "griefing": "고의 패배·잠수·팀킬·트롤",
-    "other": "그 밖의 신고(광고·도배 등)",
+    "inappropriate_name": "부적절한 닉네임",
+    "ad_spam": "광고·도배",
+    "other": "그 밖의 신고",
 }
 
 
