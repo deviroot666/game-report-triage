@@ -1,12 +1,11 @@
 # STATE
 
 ## 지금 하는 일
-- 확장 작업 진행: **A 완료(시나리오 300건)**. 150 passed, ruff 통과. 다음은 B(Claude로 신고문 생성) → C(사전 점검) → D(실험 인프라) → E(실험)
+- 확장 작업 진행: **A·B 완료**(시나리오 300건 + Claude 작성 신고문 300건, fallback 0, 162 passed, ruff 통과, 커밋 e746ca7). 다음은 C(사전 점검) → D(실험 인프라) → E(실험). 신고 아님 유형에 실제 고객센터 분류 4개 추가(계정보안·보호자동의·이벤트보상·설치오류)
 - 요구(사용자, 2026-11-24): 태스크별 평가셋 100~300건 / 난이도 높게·태스크별 튜닝 / 실무 수준 / 배운 기법 전부 실험·비교·고도화. 마감은 목요일(아침일 수도 있음)
 - 결정: 300건(dev 60 / test 240, test의 ok 케이스 208건), 신고문은 Claude(CLI 백엔드)가 작성, **Claude 사전 점검 후 사용자 검수**, 튜닝은 dev에서만·test는 최종 비교에만
 
 ## 다음 할 일
-- B: `scripts/gen_cases.py`(CLI 백엔드, 난이도 축별 지시, 결과는 `data/texts.jsonl` 캐시) → 식별자·피해 인원·인젝션 문구·need_info 누출 자동 검사 후 재생성 → `build_cases`가 캐시 우선 사용
 - C: `scripts/precheck_cases.py`(다른 호출로 신고문↔라벨 정합성 점검) → 검수 시트에 "사전점검" 열. **기존 `review/cases_review.xlsx`(120건)는 낡았으니 쓰지 말 것** (사용자에게 알림 필요)
 - D: 체인 변형 `chain: split|merged`, dev 튜닝 러너, 인젝션 지표를 방향(raise/lower)별로 확장
 - E: 실험 매트릭스(few-shot 0/1/3/5, rubric v1/v2, CoT, context, reminder, structured native/prompt_json, 모델 haiku/sonnet, 체인 vs 병합) → 실패 유형 분석 → 고도화 → test 최종 Run
