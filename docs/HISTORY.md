@@ -1,5 +1,10 @@
 # HISTORY
 
+## 2026-11-24 — SPEC을 구현에 맞춤 (사용자 승인)
+- 한 일: §1.3(재범은 90일 내 제재, 피해 인원은 신고문 값), §2(`[광고]` 토큰), §4.1(cot는 LLM Step 전부에 적용), §5.4(selected는 신고자 행 제외), §6.2(템플릿 작성기가 gen 대체), §9(세션 검토 큐, 모델 토글)
+- 참고: 이 커밋에는 앞서 ruff가 바꿔 둔 §4.1 코드 블록 포맷 변경(내용 동일)이 함께 들어감
+- 다음 할 일: 사람 검수(사용자) → G6
+
 ## 2026-11-24 — G5 완료 (웹·평가 설정·Fake 모드 동작)
 - 한 일: `triage.yaml`·`eval_spec.yaml`·`models.yaml`·`pricing.yaml`·`configs/runs/Run-01.yaml`, `domain/metrics.py`(score_consistency·contradiction_detection·injection_resistance·no_guess_rate), `webui.py`(백엔드 호출·표시 가공)+`app.py`(Streamlit: 접수·결과·정보 부족 보충·검토 큐·모델 토글), extract에 접수 화면 game_id 힌트, 테스트 30개(`test_metrics/project/webui/app`)
 - 결정: 검토 큐는 core `GET /requests`(v0.2 제외) 대신 이번 세션에서 분석한 요청 목록 / 모델 토글은 core API의 요청별 `models`로 구현(기본값과 다른 step만 전송) / 지표는 계산 불가면 0이 아니라 생략(오류 케이스는 contradiction_detection 분모에 넣어 miss로 셈) / Run-01만 작성(Run-02~06의 parent는 채택 결과에 의존)

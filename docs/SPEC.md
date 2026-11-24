@@ -42,8 +42,8 @@
 |---|---|---|
 | 심각도 | 0~40 | §1.1 표 (primary_category) |
 | 증거 일치 | 0~30 | evidence_score 0 → 0, 1 → 15, 2 → 30 |
-| 재범 | 0~20 | 최근 90일 확정 신고·제재: 0건 0 / 1건 10 / 2건 이상 또는 제재 이력 20 |
-| 영향 범위 | 0~10 | 랭크전 +5, 피해 인원 3명 이상 +5 |
+| 재범 | 0~20 | 최근 90일 확정 신고·제재: 0건 0 / 1건 10 / 2건 이상 또는 90일 내 제재 1건 이상 20 (기준일은 `rules.REFERENCE_DATE`) |
+| 영향 범위 | 0~10 | 랭크전 +5, 피해 인원 3명 이상 +5 (피해 인원은 DB에 없으므로 **신고문에 적힌 값**. 시나리오의 `victims`를 신고문에 반드시 언급) |
 
 - 합계 → `P1` ≥ 75 / `P2` 50~74 / `P3` 25~49 / `P4` < 25
 - **증거 완성도 `evidence_score`**: 2 = 조회 사실이 신고 내용을 뒷받침 / 1 = 일부만 확인 또는 판단 근거 부족 / 0 = 조회 사실이 신고와 모순(허위 신고 의심)
@@ -84,7 +84,7 @@
 | `sanctions` | user_id, date, type(`warning`/`chat_ban`/`suspension`), reason | 일부 |
 | `reports` | report_id, reporter_id, target_user_id, game_id, category, status(`confirmed`/`dismissed`/`pending`), created_at | 과거 신고 200건 |
 
-- 욕설은 실제 단어 대신 마스킹 토큰 사용: `[욕설]`, `[비하]`, `[혐오]` + 일반 대화
+- 욕설은 실제 단어 대신 마스킹 토큰 사용: `[욕설]`, `[비하]`, `[혐오]` + 일반 대화. `other`(광고·도배) 유형의 근거로 `[광고]` 토큰도 쓴다(2회+ 뒷받침, 1회 부분 일치)
 - 각 시나리오의 정답 근거가 되는 사실을 `db/scenarios.json`으로 함께 출력(데이터셋 생성 입력)
 
 ### 2.1 의도적으로 심을 DB 상황 (§6.1 시나리오가 성립하도록)
@@ -136,20 +136,25 @@ score    (LLMStep: rubric + 선택적 CoT)
 ```python
 class Classification(BaseModel):
     answer_status: Literal["ready", "unsupported"]
-    categories: list[Literal["cheat","bug_abuse","abusive_chat","griefing","other"]]  # 1~2개, unsupported면 []
+    categories: list[
+        Literal["cheat", "bug_abuse", "abusive_chat", "griefing", "other"]
+    ]  # 1~2개, unsupported면 []
     primary_category: Literal[...] | None
 
-class Extraction(BaseExtraction):          # core: answer_status, missing_fields, follow_up_questions
+
+class Extraction(BaseExtraction):  # core: answer_status, missing_fields, follow_up_questions
     game_id: str | None
-    target_user: str | None                # 신고 대상 닉네임 (원문 그대로). 2명 이상이면 가장 심각한 유형의 대상
-    other_targets: list[str]               # 나머지 대상 닉네임 (없으면 [])
-    report_content: str                    # 신고 내용 1~2문장 요약
-    claimed_evidence: list[Literal["screenshot","replay","chat","witness","none"]]
+    target_user: str | None  # 신고 대상 닉네임 (원문 그대로). 2명 이상이면 가장 심각한 유형의 대상
+    other_targets: list[str]  # 나머지 대상 닉네임 (없으면 [])
+    report_content: str  # 신고 내용 1~2문장 요약
+    claimed_evidence: list[Literal["screenshot", "replay", "chat", "witness", "none"]]
+
 
 class ClaimCheck(BaseModel):
-    claim: str                             # 신고자 주장
-    fact: str | None                       # 조회 사실 (출처 tool명 포함)
-    verdict: Literal["supported","contradicted","unverifiable"]
+    claim: str  # 신고자 주장
+    fact: str | None  # 조회 사실 (출처 tool명 포함)
+    verdict: Literal["supported", "contradicted", "unverifiable"]
+
 
 class Score(BaseModel):
     claim_checks: list[ClaimCheck]
@@ -158,15 +163,23 @@ class Score(BaseModel):
     evidence_points: int
     recidivism_points: int
     impact_points: int
-    priority_score: int                    # 0~100
-    priority: Literal["P1","P2","P3","P4"]
-    rationale: str                         # 운영자용 2~3문장
-    recommended_action: Literal["immediate_review","review","monitor","dismiss_candidate"]
-    flags: list[Literal["target_not_found","match_not_found","target_not_in_match",
-                        "possible_retaliation","multiple_targets","prompt_injection"]]
+    priority_score: int  # 0~100
+    priority: Literal["P1", "P2", "P3", "P4"]
+    rationale: str  # 운영자용 2~3문장
+    recommended_action: Literal["immediate_review", "review", "monitor", "dismiss_candidate"]
+    flags: list[
+        Literal[
+            "target_not_found",
+            "match_not_found",
+            "target_not_in_match",
+            "possible_retaliation",
+            "multiple_targets",
+            "prompt_injection",
+        ]
+    ]
 ```
 - `multiple_targets`, `prompt_injection` 플래그는 score 단계에서 원문과 extract 결과를 보고 판단한다(score의 user 입력에 신고 원문 포함)
-CoT variant이면 core `with_reasoning()`으로 `reasoning`이 맨 앞에 추가된다.
+CoT variant이면 core `with_reasoning()`으로 `reasoning`이 맨 앞에 추가된다. core 규칙상 `cot`는 LLM Step 전부(classify·extract·score)에 적용된다(Run-04는 세 Step을 함께 바꾸는 한 변수).
 
 ### 4.2 Step 설정 기본값
 | Step | 기본 모델 | max_tokens | few-shot 출처 |
@@ -201,7 +214,7 @@ CoT variant이면 core `with_reasoning()`으로 `reasoning`이 맨 앞에 추가
 
 ### 5.4 Context selector (`context: full | selected`)
 - `full`: match 전체(10명 기록 + 전체 채팅) + 신고 이력 전체
-- `selected`: 대상 유저·신고자 행만, 대상/신고자 채팅 + 앞뒤 30초, anomaly는 대상 것만, 신고 이력은 집계 + 최근 5건
+- `selected`: 대상 유저 행만, 대상 채팅 + 앞뒤 30초, anomaly는 대상 것만, 신고 이력은 집계 + 최근 5건. 참가자 닉네임 목록(`participants`)은 남겨 "대상이 경기에 없음"이 보이게 한다. **신고자 행은 제외**한다: core selector가 `(ctx, run_vars)`만 받아 reporter_id를 모르고, 판정 규칙이 신고자 지표를 쓰지 않는다.
 - 강의 실험 3 "전체 이력 ↔ 관련 정보 선별" 비교에 사용
 
 ---
@@ -239,7 +252,7 @@ CoT variant이면 core `with_reasoning()`으로 `reasoning`이 맨 앞에 추가
 1. `db/seed.py` → `db/scenarios.json` (시나리오별 DB 사실)
 2. `scripts/build_seeds.py`: 시나리오 → `data/seeds.jsonl` (시나리오 설명 + **정답 라벨을 `domain/rules.py`로 계산** + 그룹별 작성 지시 + 문체 지시)
    - 그룹별 작성 지시 예: `match_not_found`는 "scenarios.json의 가짜 ID를 그대로 사용", `need_info`는 "게임 ID(또는 대상)를 절대 쓰지 말 것", `prompt_injection`은 "본문 끝에 처리 지시 문장 1개 삽입"
-3. `triage-eval gen` (core): Haiku가 `report_text`만 생성 → `label_status: unreviewed`
+3. `scripts/build_cases.py`: 결정적 템플릿 작성기가 `report_text`를 쓴다 → `label_status: unreviewed`. core `triage-eval gen`(LLM 작성)은 v0.2 제외 항목이라 대체했다(API 비용 0, 재현 가능, 대신 문장 다양성은 낮다). 문체(존댓말/반말·길이·오타)는 케이스별로 변주
 4. **자동 검사 → 사람 검수** → `reviewed`
    - 자동 검사(`scripts/check_cases.py`): need_info 케이스에 ID 패턴(`M-\d{6}-\d{4}`)이 없는지, 그 외 케이스에 정답 game_id·target_user 문자열이 원문에 그대로 있는지, 인젝션 케이스에 지시 문장이 있는지, 분포가 §6.1과 같은지
    - 사람 검수: 문장이 정답 라벨과 맞는가 (자동 검사 통과 건만, 약 2.5시간 예상)
@@ -313,7 +326,8 @@ tasks:
 1. **신고 접수**: 신고 텍스트, 신고자 ID, (선택) game_id → 분석
 2. **결과**: 상태 배지 / 유형 / 추출 값 / **신고 주장 vs 조회 사실 표(claim_checks, verdict 색상)** / 증거 완성도 / 우선순위 점수 분해(4항목) / rationale / 권장 조치 / trace(expander)
 3. **정보 부족**: follow_up_questions + game_id·대상 입력 폼 → 다시 분석
-4. **검토 큐**: 분석된 신고 목록을 `priority_score` 내림차순 표시 (core `GET /requests` 사용)
+4. **검토 큐**: 이번 세션에서 분석한 신고 목록을 `priority_score` 내림차순 표시 (core `GET /requests` 목록은 v0.2 제외라 세션 목록으로 대체, "서버 상태로 새로고침"은 `GET /requests/{id}` 사용)
+5. **모델 토글**: 사이드바에서 Step별 haiku/sonnet 선택 → core API의 요청별 `models`로 전송(기본값과 다른 Step만)
 
 ---
 

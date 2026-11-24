@@ -6,12 +6,12 @@
 ## 다음 할 일
 - **사람 검수(사용자)**: `data/cases.jsonl` 120건 전부 `label_status: unreviewed`. 신고문이 정답 라벨과 맞는지 읽고 `reviewed`로 바꿔야 test Run 가능(아니면 `--allow-unreviewed`)
 - G6(실제 API 필요, 승인 후): Run-01 → `--limit 5`로 비용 측정·보고 → 승인 → 실행. Run-02~06은 채택 결과에 따라 parent를 정해 config 작성(지금은 Run-01만 있음)
-- 보고·승인 대기(SPEC 이탈): ① `selected` 컨텍스트에서 신고자 행 제외(core selector가 reporter_id를 못 받음) ② 검토 큐는 core `GET /requests`(v0.2 제외) 대신 세션 큐 ③ 신고문은 LLM `gen` 대신 템플릿 작성(v0.2 제외) ④ core API에 요청별 `models` 필드 추가(화면의 모델 토글용) ⑤ `[광고]` 마스킹 토큰 추가, 피해 인원은 신고문에 명시, 제재는 90일 내만 재범 반영 ⑥ `cot`는 core 규칙상 LLM step 전부(classify·extract·score)에 적용
+- (완료) SPEC 이탈 6건(selected의 신고자 행 제외, 세션 검토 큐, 템플릿 신고문, 요청별 models, [광고] 토큰·피해 인원 명시·제재 90일, cot 전 Step 적용)은 사용자 승인으로 SPEC에 반영함
 
 ## 막힌 점
 - core 태그 `v0.1.0`은 사용자 승인 후라서 requirements.txt의 태그가 아직 없음(개발은 `pip install -e ../llm-triage-core`)
 - 미검증: 실제 API 동작 전부(Fake로만 검증), 정수 enum(`evidence_score`)의 API 스키마 허용 여부
-- `docs/SPEC.md`에 ruff가 코드 블록 포맷만 바꾼 미커밋 변경이 남아 있음(내용 변경 없음). `git checkout`이 권한 거부되어 못 되돌림 → 사용자 결정 대기. `extend-exclude = ["docs"]`로 재발 방지
+- `docs/SPEC.md` §4.1 코드 블록은 ruff가 포맷한 모양으로 커밋됨(내용 변경 없음, 사용자 확인 필요 시 되돌릴 수 있음). `extend-exclude = ["docs"]`로 재발 방지
 
 ## 실행 방법
 - python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pip` / `-m pytest` / `-m ruff`
