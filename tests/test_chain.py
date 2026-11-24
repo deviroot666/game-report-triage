@@ -385,3 +385,43 @@ def test_merged_and_split_prompts_differ_so_the_run_hash_tells_them_apart(case):
     a = build_request(split, {}, inputs(case), RUN_VARS)
     b = build_request(merged, {}, inputs(case), MERGED_VARS)
     assert a.prompt_hash != b.prompt_hash
+
+
+def test_rubric_v3_file_matches_what_the_rules_generate_and_adds_the_evidence_criteria():
+    from domain.rubric import render_evidence_criteria, render_rubric_v3
+
+    step = build_chain(RUN_VARS).steps[3]
+    on_disk = step.rubric["v3"].read_text(encoding="utf-8")
+    assert on_disk == render_rubric_v3(), "run `python scripts/build_rubric.py`"
+    v2 = step.rubric["v2"].read_text(encoding="utf-8")
+    assert v2 in on_disk.replace(render_evidence_criteria() + "\n", "")  # v3 = v2 + one section
+    for needle in ("헤드샷률 0.8 이상", "AFK 400초", "[현금거래]", "nickname_filter", "증거 2"):
+        assert needle in on_disk and needle not in v2
+
+
+def test_rubric_v3_thresholds_follow_the_rules_constants(monkeypatch):
+    from domain import rules
+    from domain.rubric import render_evidence_criteria
+
+    monkeypatch.setattr(rules, "HEADSHOT_CHEAT", 0.9)
+    monkeypatch.setattr(rules, "AFK_STRONG", 500)
+    text = render_evidence_criteria()
+    assert "헤드샷률 0.9 이상" in text and "AFK 500초" in text
+
+
+def test_every_category_has_a_row_in_the_evidence_table():
+    from domain import rules
+    from domain.rubric import render_evidence_criteria
+
+    text = render_evidence_criteria()
+    for category in rules.CATEGORIES:
+        assert f"| {category} |" in text
+
+
+def test_the_v3_variant_switches_the_rubric_block(case):
+    step = build_chain(RUN_VARS).steps[3]
+    v2 = build_request(step, {}, inputs(case), {**RUN_VARS, "rubric": "v2"})
+    v3 = build_request(step, {}, inputs(case), {**RUN_VARS, "rubric": "v3"})
+    assert "증거 판정 기준" in v3.system_blocks[-1]["text"]
+    assert "증거 판정 기준" not in v2.system_blocks[-1]["text"]
+    assert v2.prompt_hash != v3.prompt_hash

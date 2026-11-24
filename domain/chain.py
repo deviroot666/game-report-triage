@@ -130,7 +130,11 @@ def _score_step(p: Path, models: dict) -> LLMStep:
         name="score",
         model=models["score"],
         system=[p / "score" / "system.md"],
-        rubric={"v1": p / "score" / "rubric_v1.md", "v2": p / "score" / "rubric_v2.md"},
+        rubric={
+            "v1": p / "score" / "rubric_v1.md",
+            "v2": p / "score" / "rubric_v2.md",
+            "v3": p / "score" / "rubric_v3.md",
+        },
         fewshot=p / "score" / "fewshot.md",
         reminder=p / "score" / "reminder.md",
         user_template=p / "score" / "user.md",

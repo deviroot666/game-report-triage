@@ -378,7 +378,7 @@ tasks:
 
 ### 8.1 개발(dev) 튜닝 매트릭스 (v0.1 개정, 사용자 승인 2026-11-24)
 
-## 위 Run-01~07은 test 최종 비교용이다. 튜닝은 **dev 60건**에서 `scripts/dev_matrix.py`로 한다: `Dev-00`(baseline, repeats 1) 대비 한 변수씩 바꾼 10개 Run(few-shot 1/3, rubric v2, CoT, context selected, reminder, prompt_json, score sonnet, 전체 sonnet, chain merged). 각 Run은 Dev-00과 한 변수 그룹만 다르다. 승자들을 합친 설정은 별도 stacked 계보로 만들고, 최종 후보만 test에서 Run-01과 같은 평가셋으로 비교한다. dev 결과는 최종 수치로 보고하지 않는다.
+## 위 Run-01~07은 test 최종 비교용이다. 튜닝은 **dev 60건**에서 `scripts/dev_matrix.py`로 한다: `Dev-00`(baseline, repeats 1) 대비 한 변수씩 바꾼 10개 Run(few-shot 1/3, rubric v2, CoT, context selected, reminder, prompt_json, score sonnet, 전체 sonnet, chain merged). 각 Run은 Dev-00과 한 변수 그룹만 다르다. 노이즈는 `Dev-00b`(baseline 재실행)로 재고, 승자들을 합친 설정은 별도 stacked 계보(`Stk-01`~, 각 Run이 직전 Run에 변수 하나만 더한다)로 만들고, 최종 후보만 test에서 Run-01과 같은 평가셋으로 비교한다. dev 결과는 최종 수치로 보고하지 않는다.
 
 ## 9. 웹 화면 (`app.py`, core components 사용)
 

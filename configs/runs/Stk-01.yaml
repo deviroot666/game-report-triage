@@ -1,0 +1,30 @@
+# Stk-01: parent Dev-02, one variable group changed (prompt_variant.rubric)
+run_id: Stk-01
+parent: Dev-02
+changed: rubric
+description: few-shot 3 위에 rubric v1 → v2
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: split
+  context: full
+  cot: false
+  fewshot: 3
+  reminder: false
+  rubric: v2
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1

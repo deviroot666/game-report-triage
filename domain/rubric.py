@@ -1,10 +1,13 @@
+# ruff: noqa: E501  (long Korean rubric sentences)
 """rubric_v2 text, generated from domain/rules.py so the prompt cannot drift from the labels.
 
-`python scripts/build_rubric.py` writes prompts/score/rubric_v2.md; a test compares the file
-with `render_rubric_v2()`.
+`python scripts/build_rubric.py` writes prompts/score/rubric_v2.md and rubric_v3.md; tests compare
+the files with `render_rubric_v2()` / `render_rubric_v3()`. v3 = v2 plus the evidence criteria:
+how each claimed category is read from the lookup facts, built from the same thresholds as
+`rules.claim_status`, so the prompt cannot drift from the labels.
 """
 
-from domain import rules
+from domain import queries, rules
 
 _CATEGORY_NAMES = {
     "cheat": "핵·에임봇 등 비인가 프로그램",
@@ -80,3 +83,56 @@ def render_rubric_v2() -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def _tokens(*tokens: str) -> str:
+    return "·".join(tokens)
+
+
+def render_evidence_criteria() -> str:
+    """How to turn the lookup facts into verdict / evidence_score (mirrors rules.claim_status)."""
+    chat = [
+        ("abusive_chat", queries.ABUSE_TOKENS),
+        ("ad_spam", (queries.AD_TOKEN,)),
+        ("threat", queries.THREAT_TOKENS),
+        ("cash_trade", (queries.CASH_TOKEN,)),
+        ("other", (queries.OTHER_TOKEN,)),
+    ]
+    strong, weak = rules.TOKENS_STRONG, rules.TOKENS_PARTIAL
+    lines = [
+        "## 증거 판정 기준 (주장한 유형마다 조회 사실로 판정한다)",
+        "",
+        "판정은 대상 유저 한 명의 해당 경기 기록만으로 한다. 판정 결과는 supported(뒷받침) / "
+        "partial(일부만) / contradicted(모순)이고, 이것이 증거 단계가 된다.",
+        "",
+        "| 주장 유형 | supported (증거 2) | partial (증거 1) | contradicted (증거 0) |",
+        "|---|---|---|---|",
+        f"| cheat | 헤드샷률 {rules.HEADSHOT_CHEAT} 이상이고 치트 플래그"
+        f"({_tokens(*queries.CHEAT_FLAGS)}) 1건 이상 | 둘 중 하나만 | 둘 다 아님 |",
+        f"| bug_abuse | 버그 플래그({_tokens(*queries.BUG_FLAGS)}) 1건 이상 | 없음 | 플래그 없음 |",
+        f"| griefing | AFK {rules.AFK_STRONG}초 이상 또는 팀킬 {rules.TEAM_KILLS_STRONG}회 이상 | "
+        f"AFK {rules.AFK_PARTIAL}초 이상 또는 팀킬 {rules.TEAM_KILLS_PARTIAL}회 이상 | 그 미만 |",
+    ]
+    for category, tokens in chat:
+        lines.append(
+            f"| {category} | 대상의 채팅에 {_tokens(*tokens)} 줄 {strong}회 이상 | {weak}회 | 0회 |"
+        )
+    lines += [
+        f"| inappropriate_name | 대상의 닉네임 필터 플래그({_tokens(*queries.NAME_FLAGS)}) 1건 이상 | 없음 | 플래그 없음 |",
+        "",
+        "- 다른 유형의 수치는 이 유형의 근거가 아니다(예: 욕설 주장에 헤드샷률은 근거가 못 된다).",
+        "- 유형이 둘이면 각각 판정해서, 모두 supported면 증거 2, 모두 contradicted면 증거 0, 그 밖은 증거 1이다.",
+        "- 신고자가 스크린샷·녹음 같은 증거를 가졌다고 주장해도 조회 사실에 근거가 없으면 증거 1이다(확인 불가).",
+        "- 대상이 해당 경기 참가자가 아니면 증거 0이다(조회 사실에 참가자 명단이 있다).",
+        "- 증거 단계는 신고의 과장 여부와 무관하다. 기록이 뒷받침하면 증거 2이고, 신고자가 확신에 차 있어도 기록이 정상이면 증거 0이다.",
+        "",
+    ]
+    return chr(10).join(lines)
+
+
+def render_rubric_v3() -> str:
+    """rubric_v2 plus the evidence criteria (inserted before the evidence_score summary)."""
+    base = render_rubric_v2()
+    marker = "## evidence_score 판정"
+    head, tail = base.split(marker, 1)
+    return head + render_evidence_criteria() + chr(10) + marker + tail

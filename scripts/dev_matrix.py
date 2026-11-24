@@ -46,6 +46,17 @@ EXPERIMENTS = [
     ("Dev-10", ["prompt_variant.chain=merged"], "체인 split → merged (classify+extract 한 번에)"),
 ]
 
+# Noise: the baseline once more (same config, new id) so the run-to-run spread is known.
+NOISE_ID = "Dev-00b"
+# Stacked lineage: each Run adds ONE adopted variable on top of the previous Run (a chain of
+# parents), starting from Dev-02 (few-shot 3). (run id, parent, --set values, description)
+STACK = [
+    ("Stk-01", "Dev-02", ["prompt_variant.rubric=v2"], "few-shot 3 위에 rubric v1 → v2"),
+    ("Stk-02", "Stk-01", ["prompt_variant.reminder=true"], "+ reminder"),
+    ("Stk-03", "Stk-02", ["prompt_variant.chain=merged"], "+ 체인 merged"),
+    ("Stk-04", "Stk-03", ["prompt_variant.rubric=v3"], "rubric v2 → v3 (증거 판정 기준 추가)"),
+]
+
 
 def baseline_config(parent_id: str = "Run-01", configs_dir: Path = CONFIGS) -> dict:
     """Run-01's settings on the dev split, 1 repeat (dev is small: noise comes from the matrix)."""
@@ -74,13 +85,22 @@ def plan(configs_dir: Path = CONFIGS, *, force: bool = False) -> list[Path]:
         )
         target.write_text(header + body, encoding="utf-8")
         written.append(target)
-    for run_id, sets, description in EXPERIMENTS:
+    noise = configs_dir / f"{NOISE_ID}.yaml"
+    if force or not noise.exists():
+        config = baseline_config(configs_dir=configs_dir)
+        config.update(run_id=NOISE_ID, description="Dev-00과 같은 설정을 한 번 더(노이즈 측정)")
+        header = f"# {NOISE_ID}: the baseline repeated to measure run-to-run noise" + chr(10)
+        body = yaml.safe_dump(config, allow_unicode=True, sort_keys=False)
+        noise.write_text(header + body, encoding="utf-8")
+        written.append(noise)
+    todo = [(r, BASELINE, s, d) for r, s, d in EXPERIMENTS] + STACK
+    for run_id, parent, sets, description in todo:
         if (configs_dir / f"{run_id}.yaml").exists() and not force:
             continue
         try:
             path, _ = make(
                 run_id,
-                BASELINE,
+                parent,
                 sets,
                 description=description,
                 configs_dir=configs_dir,
@@ -93,7 +113,7 @@ def plan(configs_dir: Path = CONFIGS, *, force: bool = False) -> list[Path]:
 
 
 def run_ids() -> list[str]:
-    return [BASELINE, *[r for r, _, _ in EXPERIMENTS]]
+    return [BASELINE, *[r for r, _, _ in EXPERIMENTS], NOISE_ID, *[r for r, _, _, _ in STACK]]
 
 
 def status(configs_dir: Path = CONFIGS, runs_dir: Path = RUNS) -> list[tuple[str, str]]:

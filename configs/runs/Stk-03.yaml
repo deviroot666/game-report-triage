@@ -1,0 +1,30 @@
+# Stk-03: parent Stk-02, one variable group changed (prompt_variant.chain)
+run_id: Stk-03
+parent: Stk-02
+changed: chain
+description: + 체인 merged
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: merged
+  context: full
+  cot: false
+  fewshot: 3
+  reminder: true
+  rubric: v2
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1

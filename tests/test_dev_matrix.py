@@ -25,7 +25,7 @@ def planned(tmp_path):
 
 def test_plan_writes_the_baseline_and_every_experiment(tmp_path):
     configs = planned(tmp_path)
-    names = sorted(p.stem for p in configs.glob("Dev-*.yaml"))
+    names = sorted(p.stem for p in configs.glob("*.yaml") if not p.stem.startswith("Run-"))
     assert names == sorted(dev_matrix.run_ids())
     base = load(configs / "Dev-00.yaml")
     assert base["dataset"] == {"split": "dev"} and base["parent"] is None
@@ -97,3 +97,25 @@ def test_dev_runs_work_in_fake_mode_for_both_chain_shapes(project_dir):
         for row in rows:
             ctx = row["predicted"].get("ctx") or {}
             assert "classify" in ctx and "extract" in ctx  # merged still fills both
+
+
+def test_stacked_runs_each_add_one_variable_to_the_previous_run(tmp_path):
+    configs = planned(tmp_path)
+    for run_id, parent, _, _ in dev_matrix.STACK:
+        config, parent_config = load(configs / f"{run_id}.yaml"), load(configs / f"{parent}.yaml")
+        assert config["parent"] == parent
+        assert len(change_groups(parent_config, config)) == 1, run_id
+    final = load(configs / "Stk-04.yaml")["prompt_variant"]
+    assert (final["fewshot"], final["rubric"], final["reminder"], final["chain"]) == (
+        3,
+        "v3",
+        True,
+        "merged",
+    )
+
+
+def test_the_noise_run_is_the_baseline_repeated(tmp_path):
+    configs = planned(tmp_path)
+    base, again = load(configs / "Dev-00.yaml"), load(configs / "Dev-00b.yaml")
+    assert change_groups(base, again) == []
+    assert again["run_id"] == "Dev-00b" and again["parent"] is None
