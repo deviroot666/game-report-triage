@@ -1,0 +1,44 @@
+run_id: Stk-01
+parent: Dev-02
+changed: rubric
+description: few-shot 3 위에 rubric v1 → v2
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: split
+  context: full
+  cot: false
+  fewshot: 3
+  reminder: false
+  rubric: v2
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1
+changed_actual:
+- prompt_variant.rubric
+warnings: []
+date: '2026-11-24T07:44:16+00:00'
+core_version: 0.1.0.dev0
+git_commit: 4ca64be6b3a5757908604835673262839cfc31ab
+prompt_hashes:
+  classify: e81d795fa6ae
+  extract: b081bfab485a
+  lookup: bc5fb7b93c8c
+  score: 663a6cd91aa0
+dataset_hash: ee66b85fec35f8d6defc15583a4e91dbb7dde8f556213c66a7074a462088692c
+limit: null
+allow_multi: false
+llm_backend: claude-cli

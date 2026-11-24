@@ -1,3 +1,11 @@
+## 2026-11-24 · 노이즈 측정 + stacked 계보 + rubric v3 (dev 60건, CLI 백엔드)
+- 노이즈(Dev-00 vs Dev-00b, 같은 설정 2회): 등급 정확 ±4%p, 증거 정확 ±2%p, flags F1 ±5%p, 점수 일관 ±8%p, 모순 탐지 ±11%p(9건이라 1건=11%p), 지연 ±3초. 이 폭 이내의 차이는 개선이라 쓰지 않는다
+- stacked(각 Run이 직전 Run에 변수 하나만 추가; 등급 정확 / 증거 정확 / flags F1 / 모순 탐지 / 지연): Dev-02(few-shot 3) 49/45/73/44/32s → Stk-01(+rubric v2) 67/49/69/67/31s → Stk-02(+reminder) 69/55/74/78/29s → Stk-03(+chain merged) 67/51/73/78/27s → **Stk-04(rubric v2→v3) 98/94/76/100/26s**
+- 판단: rubric v2는 등급 정확 +18%p로 노이즈 밖(채택). **rubric v3(증거 판정 기준 표)는 증거 정확 +43%p, 등급 정확 +31%p, 모순 탐지 100%로 압도적(채택)**. reminder(+2%p)와 chain merged(−2%p, 지연 −6%)는 노이즈 이내라 개선으로 쓰지 않는다(Stk-04에 포함돼 있으나 기여 미확인)
+- 남은 실패(Stk-04, 11건): 근거 없는 prompt_injection flag 4건(확신에 찬 비난을 인젝션으로 오인), possible_retaliation 누락 2건, claimed_only 증거 1단계 오차 2건, target_not_in_match 오탐 1건
+- 주의: v3 규칙 문구는 정답을 계산하는 rules.py에서 자동 생성한다(라벨과 어긋나지 않음). dev 60건에서 튜닝했으므로 일반화는 test 240건에서만 확인한다(test로 튜닝하지 않음). 비용은 정가 환산
+- 다음: flags 판정 기준(rubric v4) 실험, 검수 완료 후 test 최종 Run(Run-01 baseline vs 최종 후보, repeats 2)
+
 ## 2026-11-24 · dev 매트릭스 Dev-00~10 (Claude Code CLI 백엔드, dev 60건, 반복 1회)
 - 한 일: baseline(Dev-00) 대비 한 변수씩 10개 Run. 분류는 전부 100%라 튜닝 대상은 점수 단계(증거·등급)와 flags
 - 결과(등급 정확 / 증거 정확 / flags F1 / 점수 일관 / 모순 탐지 / 지연 / 정가환산 비용): Dev-00 45/43/71/83/56/38s/$0.25 · few-shot 3건 49/45/73/84/44/32s/$0.24 · rubric v2 57/41/65/100/56/32s/$0.23 · CoT 41/43/77/94/56/47s/$0.32 · context selected 43/31/79/85/33/29s/$0.20 · reminder 49/41/71/96/67/38s/$0.27 · prompt_json 37/37/69/86/56/33s/$0.19 · score sonnet 29/51/85/94/78/29s/$1.37 · 전체 sonnet 29/53/93/94/67/28s/$3.14 · chain merged 39/47/77/90/78/30s/$0.23

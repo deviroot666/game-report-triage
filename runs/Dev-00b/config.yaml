@@ -1,0 +1,43 @@
+run_id: Dev-00b
+parent: null
+changed: null
+description: Dev-00과 같은 설정을 한 번 더(노이즈 측정)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 0
+  cot: false
+  rubric: v1
+  context: full
+  reminder: false
+  structured_mode: native
+  chain: split
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1
+changed_actual: []
+warnings: []
+date: '2026-11-24T07:37:45+00:00'
+core_version: 0.1.0.dev0
+git_commit: 4ca64be6b3a5757908604835673262839cfc31ab
+prompt_hashes:
+  classify: b94577fa017f
+  extract: 90f57cc748cd
+  lookup: bc5fb7b93c8c
+  score: ee74c83b8764
+dataset_hash: ee66b85fec35f8d6defc15583a4e91dbb7dde8f556213c66a7074a462088692c
+limit: null
+allow_multi: false
+llm_backend: claude-cli

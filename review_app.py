@@ -8,6 +8,7 @@ Press OK or 수정필요; every press is saved at once (data/review.json, data/r
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,11 +18,13 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from domain.labels_ko import FLAG_KO, GROUP_KO, LABEL_KO, STATUS_KO  # noqa: E402
 from scripts import build_cases, review_store  # noqa: E402
-from scripts.build_review_sheet import explain  # noqa: E402
 from scripts.precheck_cases import load_precheck, summary_for  # noqa: E402
+from scripts.review_explain import URGENCY, explain_md  # noqa: E402
 
 FILTERS = ["전체", "미검수", "OK", "수정필요"]
+
 
 
 def _load(path: Path) -> list[dict]:
@@ -33,25 +36,33 @@ def _seeds() -> dict:
     return {s["case_id"]: s for s in _load(build_cases.SEEDS)}
 
 
+def _pretty_game_id(game_id: str | None) -> str:
+    """M-261120-0042 -> '2026-11-20 · 42번째 경기 (M-261120-0042)'."""
+    m = re.fullmatch(r"M-(\d{2})(\d{2})(\d{2})-(\d{4})", game_id or "")
+    if not m:
+        return game_id or "-"
+    yy, mm, dd, no = m.groups()
+    return f"20{yy}-{mm}-{dd} · {int(no)}번째 경기 (`{game_id}`)"
+
+
 def _answer_rows(case: dict) -> list[tuple[str, str]]:
     exp = case["expected"]
     if exp["status"] != "ok":
-        return [("정답 상태", exp["status"])]
+        return [("정답 상태", STATUS_KO.get(exp["status"], exp["status"]))]
     others = exp["extract.other_targets"]
+    cats = ", ".join(LABEL_KO.get(c, c) for c in exp["classify.categories"])
+    primary = exp["classify.primary_category"]
     return [
-        ("정답 상태", "ok (신고로 처리)"),
-        (
-            "신고 유형",
-            f"{exp['classify.primary_category']} (전체: {', '.join(exp['classify.categories'])})",
-        ),
-        ("게임 ID", exp["extract.game_id"]),
+        ("정답 상태", STATUS_KO["ok"]),
+        ("신고 유형", f"{LABEL_KO.get(primary, primary)} (전체: {cats})"),
+        ("게임 ID", _pretty_game_id(exp["extract.game_id"])),
         (
             "신고 대상",
             exp["extract.target_user"] + (f" / 다른 대상: {', '.join(others)}" if others else ""),
         ),
         ("증거 단계", str(exp["score.evidence_score"])),
-        ("우선순위", exp["score.priority"]),
-        ("flags", ", ".join(exp["score.flags"]) or "-"),
+        ("긴급도", URGENCY[exp["score.priority"]][1]),
+        ("특이사항", ", ".join(FLAG_KO.get(f, f) for f in exp["score.flags"]) or "-"),
     ]
 
 
@@ -80,7 +91,9 @@ def main() -> None:
         st.sidebar.success(f"reviewed {review_store.apply()}건으로 반영했다.")
     wanted = st.sidebar.radio("보기", FILTERS, index=1)
     groups = sorted({c["tags"][0] for c in cases})
-    group = st.sidebar.selectbox("그룹", ["전체", *groups])
+    group = st.sidebar.selectbox(
+        "그룹", ["전체", *groups], format_func=lambda g: GROUP_KO.get(g, g)
+    )
     only_flagged = st.sidebar.checkbox("사전점검 '확인 필요'만")
 
     def keep(case: dict) -> bool:
@@ -101,7 +114,7 @@ def main() -> None:
     state = review_store.decision_of(case, review, fixes)
 
     st.subheader(
-        f"{case['id']}  ·  {case['tags'][0]}  ·  {case.get('case_type', '')}  ({pos + 1}/{len(shown)})"
+        f"{case['id']}  ·  {GROUP_KO.get(case['tags'][0], case['tags'][0])}  ·  {case.get('case_type', '')}  ({pos + 1}/{len(shown)})"
     )
     if state:
         st.info(f"현재 상태: {state}")
@@ -120,7 +133,7 @@ def main() -> None:
         st.markdown("**정답**")
         st.markdown(chr(10).join(f"- **{k}**: {v}" for k, v in _answer_rows(case)))
         st.markdown("**정답 근거**")
-        st.text(explain(seed))
+        st.markdown(explain_md(seed))
         pre = summary_for(case, precheck.get(case["id"]))
         (st.warning if "확인 필요" in pre else st.success)(f"사전점검(Claude): {pre}")
 

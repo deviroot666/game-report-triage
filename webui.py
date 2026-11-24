@@ -7,6 +7,8 @@ import os
 
 import httpx
 
+from domain.labels_ko import LABEL_KO
+
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 STEPS = ("classify", "extract", "lookup", "score")
 MODELS = ("haiku", "sonnet")
@@ -98,9 +100,10 @@ def ctx_of(response: dict) -> dict:
 def extracted_view(ctx: dict) -> dict:
     """What the report says (the reporter's side), as read by classify and extract."""
     classify, extract = ctx.get("classify") or {}, ctx.get("extract") or {}
+    primary = classify.get("primary_category")
     return {
-        "신고 유형": ", ".join(classify.get("categories") or []) or "-",
-        "주 유형": classify.get("primary_category") or "-",
+        "신고 유형": ", ".join(LABEL_KO.get(c, c) for c in classify.get("categories") or []) or "-",
+        "주 유형": LABEL_KO.get(primary, primary) or "-",
         "게임 ID": extract.get("game_id") or "-",
         "신고 대상": extract.get("target_user") or "-",
         "다른 대상": ", ".join(extract.get("other_targets") or []) or "-",

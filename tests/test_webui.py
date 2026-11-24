@@ -64,8 +64,8 @@ def test_status_labels_cover_every_chain_status():
 
 def test_the_reporters_side_and_the_database_side_are_kept_apart():
     view = webui.extracted_view(CTX)
-    assert view["신고 대상"] == "Zed" and view["다른 대상"] == "Kim" and view["주 유형"] == "cheat"
-    assert view["신고 유형"] == "cheat, abusive_chat"
+    assert view["신고 대상"] == "Zed" and view["다른 대상"] == "Kim" and view["주 유형"] == "핵"
+    assert view["신고 유형"] == "핵, 욕설·비하"
     rows = webui.facts_rows(CTX)
     assert [r["도구"] for r in rows] == ["get_match_record", "get_user_profile"]
     assert rows[0]["조회 결과"] == "있음" and "없음" in rows[1]["조회 결과"]
