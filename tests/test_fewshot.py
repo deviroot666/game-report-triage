@@ -91,8 +91,9 @@ def test_committed_fewshot_files_are_in_sync_with_the_generator(tmp_path):
     seed.build(tmp_path / "game.db", tmp_path / "scenarios.json")
     build_fewshot.build(tmp_path / "game.db", out=tmp_path / "prompts")
     for step in STEPS:
-        committed = (ROOT / "prompts" / step / "fewshot.md").read_bytes()
-        assert (tmp_path / "prompts" / step / "fewshot.md").read_bytes() == committed, (
+        committed = (ROOT / "prompts" / step / "fewshot.md").read_text(encoding="utf-8")
+        generated = (tmp_path / "prompts" / step / "fewshot.md").read_text(encoding="utf-8")
+        assert generated == committed, (
             f"prompts/{step}/fewshot.md is stale: run `python scripts/build_fewshot.py`"
         )
 

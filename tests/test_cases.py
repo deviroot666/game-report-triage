@@ -46,7 +46,8 @@ def test_fresh_build_passes_every_check(built):
 def test_committed_data_is_in_sync_with_the_generators(built):
     base, *_ = built
     for name in ("seeds.jsonl", "cases.jsonl"):
-        assert (ROOT / "data" / name).read_bytes() == (base / name).read_bytes(), (
+        committed = (ROOT / "data" / name).read_text(encoding="utf-8")  # newline-normalized
+        assert committed == (base / name).read_text(encoding="utf-8"), (
             f"data/{name} is stale: run `python db/seed.py`, `python scripts/build_seeds.py`, "
             "`python scripts/build_cases.py`"
         )
