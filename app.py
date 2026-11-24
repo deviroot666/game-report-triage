@@ -99,7 +99,8 @@ def render_score(ctx: dict) -> None:
         )
     for message in webui.flag_messages(score):
         st.warning(message)
-    st.info(score["rationale"])
+    if score["rationale"].strip():
+        st.info(score["rationale"])
 
 
 def render_traces(response: dict) -> None:
@@ -167,6 +168,8 @@ with intake_tab:
                         webui.analyze(report_text, reporter_id, game_id.strip() or None, models)
                     )
             except webui.BackendError as exc:
+                # drop the previous report's result so it is not mistaken for this submission's
+                st.session_state["current"] = None
                 st.error(str(exc))
     render_result(models)
 

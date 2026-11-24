@@ -1,5 +1,12 @@
 # HISTORY
 
+## 2026-11-24 — 화면을 실제 브라우저로 조작해 검증하고 결함 2개 수정
+- 한 일: Fake 모드 서비스(백엔드+Streamlit)를 띄워 오른쪽 브라우저 창에서 직접 조작: 빈 신고 경고, Step별 모델 토글(trace에서 score만 sonnet 확인), 접수 화면 게임 ID가 백엔드 `original_input`까지 전달됨(서버 상태 조회로 확인), 검토 큐·새로고침, 백엔드 다운 시 오류 표시
+- 발견·수정: ① 새 분석이 실패하면 이전 신고의 결과가 에러 아래에 그대로 남아 방금 제출한 신고의 결과처럼 보임 → 실패 시 현재 결과를 비움(큐에는 남음) ② `rationale`이 비면 빈 파란 상자가 렌더됨 → 비어 있으면 그리지 않음. 테스트 2개 추가, 수정을 되돌리면 각각 실패하는 것을 확인
+- 확인: `pytest -q` 136 passed, `ruff check .` 통과
+- 한계: Fake 모드라 need_info·unsupported 흐름과 실제 점수·유형은 화면에서 재현 못 함(stub이 항상 ready). 이 흐름은 `AppTest`(가짜 LLM 스크립트)로만 검증됨. 브라우저 콘솔의 ERR_CONNECTION_REFUSED는 내가 서버를 껐다 켠 구간의 기록
+- 다음 할 일: 사람 검수(사용자) → apply_review
+
 ## 2026-11-24 — 사람 검수 도구 (키 없이 가능한 작업)
 - 한 일: `scripts/build_review_sheet.py`(120건을 한 표로: 신고문·정답·점수 근거·점검 포인트, 검수 드롭다운), `scripts/apply_review.py`(OK만 `data/review.json`에 기록 후 cases.jsonl 재생성), `build_cases`가 검수 지문을 읽어 `label_status`를 결정, `tests/test_review.py` 10개
 - 결정: 검수 상태는 cases.jsonl을 직접 고치지 않고 `review.json`에 (신고문+정답의 해시)로 저장 → 신고문·정답·규칙이 바뀌면 검수가 자동 무효(재검수 필요), 생성기와 커밋된 데이터의 동기화 테스트도 유지 / 시트의 지문 열은 숨김 / 수정필요는 반영하지 않고 메모와 함께 보고

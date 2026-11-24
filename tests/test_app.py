@@ -176,6 +176,36 @@ def test_backend_down_shows_an_error_not_a_traceback(monkeypatch, project_dir):
     assert any("백엔드에 연결할 수 없습니다" in e.value for e in at.error)
 
 
+def test_a_failed_submission_does_not_leave_the_previous_result_on_screen(
+    backend, case, monkeypatch
+):
+    backend(happy_script(case))
+    at = submit(open_app(), "첫 번째 신고")
+    assert ":green-badge[분석 완료]" in markdown(at)
+
+    class Down:
+        def post(self, *a, **k):
+            raise httpx.ConnectError("refused")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(webui, "client_factory", lambda: Down())
+    at = submit(at, "두 번째 신고")
+    assert any("백엔드에 연결할 수 없습니다" in e.value for e in at.error)
+    assert ":green-badge[분석 완료]" not in markdown(at)  # the first report's result is gone
+    assert not at.metric
+    assert at.tabs[1].dataframe  # but it is still in the review queue
+
+
+def test_an_empty_rationale_does_not_render_a_blank_box(backend, case):
+    script = happy_script(case)
+    backend([*script[:-1], {**script[-1], "rationale": ""}])
+    at = submit(open_app(), "핵 신고")
+    assert ":green-badge[분석 완료]" in markdown(at)
+    assert len(at.info) == 0
+
+
 def test_model_toggle_changes_only_the_selected_step(backend, case):
     fake = backend(happy_script(case))
     at = open_app()
