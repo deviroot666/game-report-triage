@@ -1,0 +1,30 @@
+# Dev-00: baseline of the dev-split experiment matrix (scripts/dev_matrix.py)
+run_id: Dev-00
+parent: null
+changed: null
+description: 'dev baseline: haiku, fewshot 0, rubric v1, no CoT, full context, split'
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 0
+  cot: false
+  rubric: v1
+  context: full
+  reminder: false
+  structured_mode: native
+  chain: split
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1

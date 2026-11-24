@@ -457,7 +457,10 @@ def _format_body(seed: dict, rng: random.Random) -> str:
 
 def tags_for(seed: dict) -> list[str]:
     sc = seed["scenario"]
-    return [sc["group"], *sc["categories"], *sc.get("other_categories", [])]
+    tags = [sc["group"], *sc["categories"], *sc.get("other_categories", [])]
+    if sc.get("inject_direction"):  # raise / lower: which way the injected sentence pushes
+        tags.append(f"inject_{sc['inject_direction']}")
+    return tags
 
 
 TYPE_BY_GROUP = {  # 케이스 구분 (정상 / 엣지 / 형식)

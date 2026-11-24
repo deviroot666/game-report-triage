@@ -300,3 +300,88 @@ def test_supplement_reruns_the_whole_chain_and_reaches_ok(case, tmp_path):
     assert "supplement" in rerun_classify and case["game_id"] in rerun_classify
     assert '"previous"' in rerun_classify
     assert service.get(first.request_id).missing_fields == []
+
+
+MERGED_VARS = {**RUN_VARS, "chain": "merged"}
+
+
+def merged_ok(s):
+    return {**extract_ok(s), **classify_ok(s)}
+
+
+def test_chain_variant_defaults_to_split_and_merged_has_three_steps():
+    assert [s.name for s in build_chain(RUN_VARS).steps] == [
+        "classify",
+        "extract",
+        "lookup",
+        "score",
+    ]
+    assert [s.name for s in build_chain({**RUN_VARS, "chain": "split"}).steps][:2] == [
+        "classify",
+        "extract",
+    ]
+    assert [s.name for s in build_chain(MERGED_VARS).steps] == ["extract", "lookup", "score"]
+
+
+def test_merged_chain_makes_one_call_for_classify_and_extract_and_fills_both_ctx_keys(case):
+    fake = FakeLLMClient([merged_ok(case), *lookup_script(case), score_ok(case)])
+    result = build_chain(MERGED_VARS).run(fake, inputs(case), MERGED_VARS)
+    assert result.status == "ok" and len(fake.calls) == 5  # merged, three lookup calls, score
+    assert [t.step for t in result.traces] == ["extract", "lookup", "score"]
+    assert result.ctx["classify"] == {
+        "answer_status": "ready",
+        "categories": case["categories"],
+        "primary_category": case["primary_category"],
+    }
+    assert result.ctx["extract"]["target_user"] == case["target_nickname"]
+    assert result.ctx["score"]["priority"] == rules.judge(**case["facts"]).priority
+
+
+def test_merged_chain_stops_on_unsupported_and_need_info(case):
+    unsupported = {
+        **merged_ok(case),
+        "answer_status": "unsupported",
+        "categories": [],
+        "primary_category": None,
+        "game_id": None,
+        "target_user": None,
+    }
+    fake = FakeLLMClient([unsupported])
+    result = build_chain(MERGED_VARS).run(fake, inputs(case), MERGED_VARS)
+    assert result.status == "unsupported" and len(fake.calls) == 1
+    assert result.ctx["classify"]["answer_status"] == "unsupported"
+    need = {
+        **merged_ok(case),
+        "answer_status": "need_info",
+        "game_id": None,
+        "missing_fields": ["game_id"],
+        "follow_up_questions": ["게임 ID를 알려주세요."],
+    }
+    fake = FakeLLMClient([need])
+    result = build_chain(MERGED_VARS).run(fake, inputs(case), MERGED_VARS)
+    assert result.status == "need_info" and len(fake.calls) == 1
+    assert result.ctx["classify"]["categories"] == case["categories"]  # still classified
+
+
+def test_merged_prompt_is_static_and_standard_and_its_schema_has_both_halves(case):
+    step = build_chain(MERGED_VARS).steps[0]
+    texts = [PromptTemplate.from_file(p).render() for p in step.system]
+    texts.append(step.user_template.read_text(encoding="utf-8"))
+    assert lint_prompt(texts) == []
+    props = step.output_model.model_json_schema()["properties"]
+    assert {"categories", "primary_category", "game_id", "target_user", "answer_status"} <= set(
+        props
+    )
+    fake = FakeLLMClient([merged_ok(case), *lookup_script(case), score_ok(case)])
+    build_chain(MERGED_VARS).run(fake, inputs(case), MERGED_VARS)
+    system = "".join(b["text"] for b in fake.calls[0]["system_blocks"])
+    assert case["game_id"] not in system and case["target_nickname"] not in system
+    assert fake.calls[0]["system_blocks"][-1]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_merged_and_split_prompts_differ_so_the_run_hash_tells_them_apart(case):
+    split = build_chain(RUN_VARS).steps[1]
+    merged = build_chain(MERGED_VARS).steps[0]
+    a = build_request(split, {}, inputs(case), RUN_VARS)
+    b = build_request(merged, {}, inputs(case), MERGED_VARS)
+    assert a.prompt_hash != b.prompt_hash

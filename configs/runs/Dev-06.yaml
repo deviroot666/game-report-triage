@@ -1,0 +1,30 @@
+# Dev-06: parent Dev-00, one variable group changed (prompt_variant.reminder)
+run_id: Dev-06
+parent: Dev-00
+changed: reminder
+description: reminder off → on (끝에 핵심 규칙 재강조)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: split
+  context: full
+  cot: false
+  fewshot: 0
+  reminder: true
+  rubric: v1
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1

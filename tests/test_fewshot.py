@@ -7,12 +7,17 @@ from triage_core.pipeline import build_request
 
 from db import seed
 from domain.chain import build_chain
-from domain.schemas import Classification, Extraction, Score
+from domain.schemas import Analysis, Classification, Extraction, Score
 from scripts import build_fewshot
 from scripts.check_cases import check
 
 ROOT = Path(__file__).resolve().parent.parent
-STEPS = {"classify": Classification, "extract": Extraction, "score": Score}
+STEPS = {
+    "classify": Classification,
+    "extract": Extraction,
+    "merged": Analysis,
+    "score": Score,
+}
 
 
 def blocks(step: str) -> list[str]:

@@ -1,15 +1,14 @@
 # STATE
 
 ## 지금 하는 일
-- 확장 작업: **A·B 완료 + 라벨 9개·제목·새 그룹 3개(형식 이상·반복 신고·제목 불일치) 반영**(사용자 승인 2026-11-24, SPEC §1.1·§2·§6 개정). 300건(dev 60/test 240), 신고문은 Claude 작성(fallback 0), 185 passed·ruff 통과
+- **D 완료**: `chain: split|merged`(MergedStep, `prompts/merged/`), 인젝션 지표 방향별(`_raise`/`_lower`, 태그 `inject_*`), dev 매트릭스(`scripts/dev_matrix.py`, Dev-00~10 설정 생성). 200 passed, ruff 통과. 라벨 9개·제목·새 그룹은 앞서 반영
 - 요구: 태스크별 평가셋 100~300건 / 난이도 높게·튜닝 / 실무 수준 / 배운 기법 전부 실험·비교. 마감 목요일(아침일 수도)
-- 결정: Claude 사전 점검 후 사용자 검수, 튜닝은 dev에서만·test는 최종 비교에만. 증거 점수는 0~2 유지(지침의 1~5는 채택 안 함)
+- 결정: 튜닝은 dev에서만, test는 최종 비교에만. 증거 점수는 0~2 유지
 
 ## 다음 할 일
-- **사람 검수(사용자)**: `review/cases_review.xlsx`(300건, 새 시트)의 '검수' 열에 OK/수정필요 → `python scriptspply_review.py`. 사전점검(Claude)은 300건 모두 '일치'(1차 37건 불일치를 고쳐 재점검). 최종 판단은 사람. 기존 120건 시트는 폐기
-- D: 체인 변형 `chain: split|merged`, dev 튜닝 러너, 인젝션 지표를 방향(raise/lower)별로 확장
-- E: 실험 매트릭스(few-shot 0/1/3/5, rubric v1/v2, CoT, context, reminder, structured native/prompt_json, 모델 haiku/sonnet, 체인 vs 병합) → 실패 유형 분석 → 고도화 → test 최종 Run (`--allow-unreviewed`는 dev 튜닝용만, test 최종은 검수 후)
-- 위험: Run 시간(test 240×반복 2 ≈ 2시간) → dev(60×1)로 튜닝. CLI 백엔드는 cache_control·effort 불가("미실시" 명시). 사람 검수 300건. 실제 게시판 유형 비율은 미반영
+- **사용자**: `review/cases_review.xlsx`(300건) 검수 → `python scriptspply_review.py`. 사전점검(Claude)은 300건 '일치'
+- E(승인 필요: 실제 모델 호출): `python scripts\dev_matrix.py run --only Dev-00 --limit 5`로 비용·시간 측정 → 보고·승인 후 `run`(Dev-00~10, `$env:TRIAGE_LLM_BACKEND="claude-cli"`). 결과로 실패 유형 분석 → 승자 조합(stacked 계보) → test 최종 Run(검수 후)
+- 위험: Run 시간(dev 60건×11 Run), CLI 백엔드는 cache_control·effort 불가("미실시" 명시), 사람 검수 300건, 실제 게시판 유형 비율 미반영
 
 ## 막힌 점
 - API 키 없음(구독 로그인 CLI 백엔드로 실행: `$env:TRIAGE_LLM_BACKEND="claude-cli"`, core SPEC §3.1). 이 백엔드의 Run끼리만 비교 가능. 10케이스 측정: 160초, 정가 환산 $0.0475, 5시간 한도 1% 미만

@@ -44,6 +44,17 @@ class Extraction(BaseExtraction):
     claimed_evidence: list[Literal["screenshot", "replay", "chat", "witness", "none"]]
 
 
+class Analysis(Extraction):
+    """`chain: merged`: classification and extraction answered in one call (SPEC §4.3).
+
+    `answer_status` is shared: unsupported = not a report, need_info = a report missing the game
+    ID or the target (it is still classified), ready = complete.
+    """
+
+    categories: list[Category]
+    primary_category: Category | None
+
+
 class ClaimCheck(BaseModel):
     claim: str
     fact: str | None

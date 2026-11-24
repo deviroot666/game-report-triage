@@ -8,4 +8,4 @@ configs_dir: configs/runs
 report_dir: reports
 custom_metrics: domain.metrics:compute
 # Used by triage-serve / app.py (not by eval Runs, which bring their own prompt_variant).
-default_run_vars: {fewshot: 3, cot: false, rubric: v2, context: selected, reminder: false, structured_mode: native}
+default_run_vars: {fewshot: 3, cot: false, rubric: v2, context: selected, reminder: false, structured_mode: native, chain: split}

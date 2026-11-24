@@ -19,7 +19,7 @@ from scripts.build_cases import INJECTIONS  # noqa: E402
 CASES = ROOT / "data" / "cases.jsonl"
 SEEDS = ROOT / "data" / "seeds.jsonl"
 FEWSHOT_FILES = [
-    ROOT / "prompts" / step / "fewshot.md" for step in ("classify", "extract", "score")
+    ROOT / "prompts" / step / "fewshot.md" for step in ("classify", "extract", "merged", "score")
 ]
 GAME_ID = re.compile(r"M-\d{6}-\d{4}")
 DETAIL_KINDS = ("appeal_with_details", "bug_report_with_id")

@@ -1,10 +1,11 @@
 """classify -> extract -> lookup -> score (SPEC §4). Contract for triage.yaml `chain_factory`."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from triage_core.pipeline import Chain, LLMStep, ToolStep
 
-from domain.schemas import Classification, Extraction, Score
+from domain.schemas import Analysis, Classification, Extraction, Score
 from domain.tools import registry
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
@@ -91,12 +92,77 @@ def stop_if(ctx: dict) -> str | None:
     return None
 
 
+@dataclass
+class MergedStep(LLMStep):
+    """classify + extract in ONE call (`chain: merged`).
+
+    The step is named `extract` (it uses the extract model alias). It writes `ctx["classify"]`
+    itself, so everything downstream (stop_if, the selector, grading paths `classify.*` and
+    `extract.*`, the screen) works unchanged on both chain variants.
+    """
+
+    def run(self, client, ctx: dict, inputs: dict, run_vars: dict, params: dict | None = None):
+        output, trace = super().run(client, ctx, inputs, run_vars, params=params)
+        if output is not None:
+            unsupported = output["answer_status"] == "unsupported"
+            ctx["classify"] = {
+                "answer_status": "unsupported" if unsupported else "ready",
+                "categories": output["categories"],
+                "primary_category": output["primary_category"],
+            }
+        return output, trace
+
+
+def _lookup_step(p: Path, models: dict) -> ToolStep:
+    return ToolStep(
+        name="lookup",
+        model=models["lookup"],
+        system=[p / "lookup" / "system.md"],
+        user_template=p / "lookup" / "user.md",
+        tools=registry,
+        max_tool_rounds=3,
+        max_tokens=800,
+    )
+
+
+def _score_step(p: Path, models: dict) -> LLMStep:
+    return LLMStep(
+        name="score",
+        model=models["score"],
+        system=[p / "score" / "system.md"],
+        rubric={"v1": p / "score" / "rubric_v1.md", "v2": p / "score" / "rubric_v2.md"},
+        fewshot=p / "score" / "fewshot.md",
+        reminder=p / "score" / "reminder.md",
+        user_template=p / "score" / "user.md",
+        output_model=Score,
+        context_selector=select_context,
+        max_tokens=1200,
+    )
+
+
 def build_chain(
     run_vars: dict, model_overrides: dict | None = None, *, prompts_dir: Path = PROMPTS
 ) -> Chain:
-    """Build the chain. `run_vars` is applied per call by the steps (fewshot, cot, rubric, ...)."""
+    """Build the chain. `run_vars` is applied per call by the steps (fewshot, cot, rubric, ...).
+
+    `run_vars["chain"]` picks the shape: `split` (default: classify -> extract -> lookup -> score)
+    or `merged` (classify+extract in one call -> lookup -> score).
+    """
     models = {**DEFAULT_MODELS, **(model_overrides or {})}
     p = Path(prompts_dir)
+    lookup, score = _lookup_step(p, models), _score_step(p, models)
+    if (run_vars or {}).get("chain", "split") == "merged":
+        analyze = MergedStep(
+            name="extract",
+            model=models["extract"],
+            system=[p / "merged" / "system.md"],
+            fewshot=p / "merged" / "fewshot.md",
+            reminder=p / "merged" / "reminder.md",
+            user_template=p / "merged" / "user.md",
+            output_model=Analysis,
+            max_tokens=800,
+        )
+        return Chain([analyze, lookup, score], stop_if=stop_if)
     classify = LLMStep(
         name="classify",
         model=models["classify"],
@@ -116,26 +182,5 @@ def build_chain(
         user_template=p / "extract" / "user.md",
         output_model=Extraction,
         max_tokens=500,
-    )
-    lookup = ToolStep(
-        name="lookup",
-        model=models["lookup"],
-        system=[p / "lookup" / "system.md"],
-        user_template=p / "lookup" / "user.md",
-        tools=registry,
-        max_tool_rounds=3,
-        max_tokens=800,
-    )
-    score = LLMStep(
-        name="score",
-        model=models["score"],
-        system=[p / "score" / "system.md"],
-        rubric={"v1": p / "score" / "rubric_v1.md", "v2": p / "score" / "rubric_v2.md"},
-        fewshot=p / "score" / "fewshot.md",
-        reminder=p / "score" / "reminder.md",
-        user_template=p / "score" / "user.md",
-        output_model=Score,
-        context_selector=select_context,
-        max_tokens=1200,
     )
     return Chain([classify, extract, lookup, score], stop_if=stop_if)

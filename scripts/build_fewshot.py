@@ -1,4 +1,4 @@
-"""prompts/{classify,extract,score}/fewshot.md from DEV cases only (SPEC §5.1, §6.2 step 5).
+"""prompts/{classify,extract,merged,score}/fewshot.md from DEV cases only (SPEC §5.1, §6.2 step 5).
 
 One normal, one compound and one "missing" example per step. Facts shown in the score examples
 come from the real DB through domain.queries; outputs come from domain.rules.
@@ -23,7 +23,11 @@ CATEGORY_KO = {
     "bug_abuse": "버그 악용",
     "abusive_chat": "욕설·비하 채팅",
     "griefing": "고의 패배·잠수·팀킬",
-    "other": "광고·도배",
+    "threat": "위협·개인정보 노출",
+    "cash_trade": "현금거래 유도",
+    "inappropriate_name": "부적절한 닉네임",
+    "ad_spam": "광고·도배",
+    "other": "운영자·타인 사칭",
 }
 STATUS_KO = {
     "supported": "뒷받침됨",
@@ -162,6 +166,14 @@ def fact_for(category: str, stats: dict) -> str:
         return f"get_match_record: AFK {stats['afk_seconds']}초, 팀킬 {stats['team_kills']}회"
     if category == "abusive_chat":
         return f"get_match_record: 대상 욕설·비하 채팅 {stats['abuse_tokens']}줄"
+    if category == "threat":
+        return f"get_match_record: 대상 위협·개인정보 채팅 {stats['threat_tokens']}줄"
+    if category == "cash_trade":
+        return f"get_match_record: 대상 현금거래 채팅 {stats['cash_tokens']}줄"
+    if category == "inappropriate_name":
+        return f"get_match_record: 닉네임 필터 적중 {stats['name_flags']}건"
+    if category == "other":
+        return f"get_match_record: 대상 기타 위반 채팅 {stats['other_tokens']}줄"
     return f"get_match_record: 대상 광고 채팅 {stats['ad_tokens']}줄"
 
 
@@ -220,6 +232,12 @@ def build(
             _block(text[k], extract_output(picked[k], text[k]))
             for k in ("normal", "compound", "missing")
         ]
+        merged = []
+        for key in ("normal", "compound", "missing"):
+            cls = classify_output(picked[key])
+            both = {**extract_output(picked[key], text[key]), **cls}
+            both["answer_status"] = extract_output(picked[key], text[key])["answer_status"]
+            merged.append(_block(text[key], both))
         score = []
         for key in ("normal", "compound", "failed_lookup"):
             sc = picked[key]["scenario"]
@@ -228,7 +246,12 @@ def build(
             score.append(_block(inp, score_output(conn, sc)))
     finally:
         conn.close()
-    for step, blocks in (("classify", classify), ("extract", extract), ("score", score)):
+    for step, blocks in (
+        ("classify", classify),
+        ("extract", extract),
+        ("merged", merged),
+        ("score", score),
+    ):
         path = Path(out) / step / "fewshot.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n---\n".join(blocks) + "\n", encoding="utf-8", newline="\n")

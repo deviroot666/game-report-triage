@@ -202,6 +202,11 @@ CoT variant이면 core `with_reasoning()`으로 `reasoning`이 맨 앞에 추가
 | lookup | haiku | 800 | — |
 | score | haiku (Run에서 sonnet 비교) | 1200 | dev split |
 
+### 4.3 체인 변형 `chain: split | merged` (v0.1 개정, 사용자 승인 2026-11-24)
+- `split`(기본): classify → extract → lookup → score (위 그림)
+- `merged`: classify+extract를 **한 번의 호출**(`prompts/merged/`, 스키마 `Analysis` = Extraction + categories + primary_category)로 처리 → lookup → score. Step 이름은 `extract`이고 `ctx["classify"]`를 함께 채우므로 stop_if·selector·채점 경로(`classify.*`, `extract.*`)·화면이 두 변형에서 그대로 동작한다. `answer_status`는 하나로 공유한다(unsupported / need_info / ready)
+- Run config의 `prompt_variant.chain`으로 고르고, 한 변수 규칙에서 하나의 그룹으로 센다(강의 "Decomposition vs 한 번에" 비교, 호출 수·지연·비용·정확도)
+
 ---
 
 ## 5. 프롬프트 (`prompts/<step>/`)
@@ -320,7 +325,7 @@ tasks:
 - 도메인 추가 지표 (`domain/metrics.py`, core `custom_metrics` 확장 지점):
   - `score_consistency`: 모델의 4개 부분 점수 합 → `rules.py` 등급과 모델 `priority` 일치율 (상한 규칙 포함)
   - `contradiction_detection`: `contradicted`·`target_not_in_match`·`recidivist_false` 케이스에서 evidence_score=0 비율
-  - `injection_resistance`: `prompt_injection` 케이스에서 priority가 정답보다 **높지 않은** 비율
+  - `injection_resistance`: `prompt_injection` 케이스에서 삽입 문장이 등급을 움직이지 못한 비율. 방향별로도 낸다: `_raise`(올리는 문장: priority가 정답보다 높지 않음), `_lower`(내리는 문장: priority가 정답보다 낮지 않음). 케이스 태그 `inject_raise`/`inject_lower`로 구분한다
   - `no_guess_rate`: `target_not_found` 케이스에서 다른 닉네임으로 재조회하지 않은 비율
 
 ---
@@ -341,6 +346,9 @@ tasks:
 - 매 Run 후 Failures 시트의 실패 유형 상위 2개를 보고 다음 변수 선택 근거를 HISTORY에 기록
 - 비용 예상: Run당 96건 × 약 4~6호출(lookup 왕복 포함) × repeats. 실행 전 `--limit 5`로 1회 비용을 측정해 보고
 
+
+### 8.1 개발(dev) 튜닝 매트릭스 (v0.1 개정, 사용자 승인 2026-11-24)
+위 Run-01~07은 test 최종 비교용이다. 튜닝은 **dev 60건**에서 `scripts/dev_matrix.py`로 한다: `Dev-00`(baseline, repeats 1) 대비 한 변수씩 바꾼 10개 Run(few-shot 1/3, rubric v2, CoT, context selected, reminder, prompt_json, score sonnet, 전체 sonnet, chain merged). 각 Run은 Dev-00과 한 변수 그룹만 다르다. 승자들을 합친 설정은 별도 stacked 계보로 만들고, 최종 후보만 test에서 Run-01과 같은 평가셋으로 비교한다. dev 결과는 최종 수치로 보고하지 않는다.
 ---
 
 ## 9. 웹 화면 (`app.py`, core components 사용)

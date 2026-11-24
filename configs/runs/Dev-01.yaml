@@ -1,0 +1,30 @@
+# Dev-01: parent Dev-00, one variable group changed (prompt_variant.fewshot)
+run_id: Dev-01
+parent: Dev-00
+changed: fewshot
+description: few-shot 0 → 1 (정상 예시 1건)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: split
+  context: full
+  cot: false
+  fewshot: 1
+  reminder: false
+  rubric: v1
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1
