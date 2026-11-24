@@ -4,12 +4,12 @@
     streamlit run review_app.py
 
 Shows the report text next to its answer label and the reason, with the Claude pre-check result.
-Press OK or 수정필요; every press is saved at once (data/review.json, data/review_fixes.json).
+Press 맞음 or 수정필요; every press is saved at once (data/review.json, data/review_fixes.json).
 """
 
 import json
-import re
 import sys
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -18,14 +18,47 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from domain.labels_ko import FLAG_KO, GROUP_KO, LABEL_KO, STATUS_KO  # noqa: E402
+from domain.labels_ko import (  # noqa: E402
+    CASE_TYPE_KO,
+    DECISION_KO,
+    FLAG_KO,
+    GROUP_KO,
+    LABEL_KO,
+    STATUS_KO,
+    pretty_game_id,
+)
 from scripts import build_cases, review_store  # noqa: E402
 from scripts.precheck_cases import load_precheck, summary_for  # noqa: E402
-from scripts.review_explain import URGENCY, explain_md  # noqa: E402
+from scripts.review_explain import URGENCY, explain_parts  # noqa: E402
+from ui_ko import inject_ko_chrome  # noqa: E402
 
+PRE_TEXT = {"일치": "정답과 일치"}
 FILTERS = ["전체", "미검수", "OK", "수정필요"]
-
-
+# 증거 단계(0~2)를 숫자 대신 색 배지 + 말로
+EVIDENCE_BADGE = {
+    2: ":green-badge[충분] DB 기록이 신고를 뒷받침",
+    1: ":orange-badge[부분] 일부만 확인되거나 확인 불가",
+    0: ":red-badge[모순] 기록과 맞지 않음(허위 의심)",
+}
+URGENCY_BADGE = {k: f":{c}-badge[{t}]" for k, (c, t) in URGENCY.items()}
+CSS = """<style>
+.block-container{padding-top:3rem;padding-bottom:.5rem;max-width:100%}
+h4{margin:0;padding:.1rem 0 .3rem}
+[data-testid="stVerticalBlock"]{gap:.5rem}
+table{width:100% !important;table-layout:fixed}
+table td,table th{word-break:keep-all !important;vertical-align:middle !important;height:2.6rem}
+table th{text-align:center !important}
+table th:first-child{width:6.5rem}
+table:has(th:nth-child(3)) th:nth-child(2){width:5.5rem}
+table:has(th:nth-child(3)) td:nth-child(2){text-align:center;white-space:nowrap}
+table td:first-child,table th:first-child{white-space:nowrap !important}
+.chips{margin-bottom:.6rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.chip{display:inline-block;padding:.25rem .85rem;border-radius:999px;border:1.5px solid;font-size:.9rem;line-height:1.4}
+.chip.main{border-color:rgba(128,128,128,.6);font-weight:600}
+.chip.ok{border-color:#2e9e5b;background:rgba(46,158,91,.15);color:#3ccf7a}
+.chip.warn{border-color:#d9822b;background:rgba(217,130,43,.15);color:#f0a04b}
+.chip.state{border-color:#3b82f6;background:rgba(59,130,246,.15);color:#7ab0ff}
+</style>"""
 
 def _load(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -36,32 +69,23 @@ def _seeds() -> dict:
     return {s["case_id"]: s for s in _load(build_cases.SEEDS)}
 
 
-def _pretty_game_id(game_id: str | None) -> str:
-    """M-261120-0042 -> '2026-11-20 · 42번째 경기 (M-261120-0042)'."""
-    m = re.fullmatch(r"M-(\d{2})(\d{2})(\d{2})-(\d{4})", game_id or "")
-    if not m:
-        return game_id or "-"
-    yy, mm, dd, no = m.groups()
-    return f"20{yy}-{mm}-{dd} · {int(no)}번째 경기 (`{game_id}`)"
-
-
 def _answer_rows(case: dict) -> list[tuple[str, str]]:
     exp = case["expected"]
     if exp["status"] != "ok":
-        return [("정답 상태", STATUS_KO.get(exp["status"], exp["status"]))]
+        return [("처리 상태", STATUS_KO.get(exp["status"], exp["status"]))]
     others = exp["extract.other_targets"]
     cats = ", ".join(LABEL_KO.get(c, c) for c in exp["classify.categories"])
     primary = exp["classify.primary_category"]
     return [
-        ("정답 상태", STATUS_KO["ok"]),
-        ("신고 유형", f"{LABEL_KO.get(primary, primary)} (전체: {cats})"),
-        ("게임 ID", _pretty_game_id(exp["extract.game_id"])),
+        ("처리 상태", STATUS_KO["ok"]),
+        ("신고 유형", LABEL_KO.get(primary, primary) + (f" (전체: {cats})" if len(exp["classify.categories"]) > 1 else "")),
+        ("게임 ID", pretty_game_id(exp["extract.game_id"])),
         (
             "신고 대상",
             exp["extract.target_user"] + (f" / 다른 대상: {', '.join(others)}" if others else ""),
         ),
-        ("증거 단계", str(exp["score.evidence_score"])),
-        ("긴급도", URGENCY[exp["score.priority"]][1]),
+        ("증거", EVIDENCE_BADGE[exp["score.evidence_score"]]),
+        ("긴급도", URGENCY_BADGE[exp["score.priority"]]),
         ("특이사항", ", ".join(FLAG_KO.get(f, f) for f in exp["score.flags"]) or "-"),
     ]
 
@@ -81,20 +105,20 @@ def main() -> None:
     done = counts[review_store.OK] + counts[review_store.FIX]
     st.sidebar.progress(done / len(cases), text=f"{done} / {len(cases)} 건 처리")
     st.sidebar.write(
-        f"OK {counts[review_store.OK]} · 수정필요 {counts[review_store.FIX]} · 미검수 {counts['미검수']}"
+        f"맞음 {counts[review_store.OK]} · 수정필요 {counts[review_store.FIX]} · 미검수 {counts['미검수']}"
     )
     st.sidebar.caption(
-        "결정은 누르는 즉시 저장된다. cases.jsonl 반영은 실험(Dev Run)이 모두 끝난 뒤에 한다 "
+        "결정은 누르는 즉시 저장된다. 결과 확정은 실험(Dev Run)이 모두 끝난 뒤에 한다 "
         "(도중에 바꾸면 Run끼리 비교가 거부된다)."
     )
-    if st.sidebar.button("cases.jsonl에 반영 (실험 끝난 뒤)"):
+    if st.sidebar.button("검수 결과 확정하기 (실험 끝난 뒤)"):
         st.sidebar.success(f"reviewed {review_store.apply()}건으로 반영했다.")
-    wanted = st.sidebar.radio("보기", FILTERS, index=1)
+    wanted = st.sidebar.radio("보기", FILTERS, index=1, format_func=lambda v: DECISION_KO.get(v, v))
     groups = sorted({c["tags"][0] for c in cases})
     group = st.sidebar.selectbox(
         "그룹", ["전체", *groups], format_func=lambda g: GROUP_KO.get(g, g)
     )
-    only_flagged = st.sidebar.checkbox("사전점검 '확인 필요'만")
+    only_flagged = st.sidebar.checkbox("AI 사전점검 '확인 필요'만")
 
     def keep(case: dict) -> bool:
         state = review_store.decision_of(case, review, fixes) or "미검수"
@@ -113,41 +137,54 @@ def main() -> None:
     seed = seeds[case["id"]]
     state = review_store.decision_of(case, review, fixes)
 
-    st.subheader(
-        f"{case['id']}  ·  {GROUP_KO.get(case['tags'][0], case['tags'][0])}  ·  {case.get('case_type', '')}  ({pos + 1}/{len(shown)})"
-    )
+    st.markdown(CSS, unsafe_allow_html=True)
+    inject_ko_chrome()
+    title = f"{case['id']} · {GROUP_KO.get(case['tags'][0], case['tags'][0])} · {CASE_TYPE_KO.get(case.get('case_type', ''), case.get('case_type', ''))}"
+    pre = summary_for(case, precheck.get(case["id"]))
+    pre_kind = "warn" if "확인 필요" in pre else "ok"
+    chips = [
+        f'<span class="chip main">{escape(title)} <b>{pos + 1}/{len(shown)}</b></span>',
+        f'<span class="chip {pre_kind}">AI 사전점검: {escape(PRE_TEXT.get(pre, pre))}</span>',
+    ]
     if state:
-        st.info(f"현재 상태: {state}")
-    left, right = st.columns([3, 2])
-    with left:
-        st.markdown("**신고문**")
+        chips.append(f'<span class="chip state">현재 상태: {escape(DECISION_KO.get(state, state))}</span>')
+    st.markdown(f'<div class="chips">{"".join(chips)}</div>', unsafe_allow_html=True)
+    summary, detail = explain_parts(seed)
+    text_col, answer_col, why_col = st.columns([5, 4, 5])
+    with text_col:
+        st.markdown("#### 신고문")
         text = case["input"]["report_text"]
         st.text_area(
             "신고문",
             text if text else "(빈 입력)",
-            height=360,
+            height=230,
             disabled=True,
             label_visibility="collapsed",
         )
-    with right:
-        st.markdown("**정답**")
-        st.markdown(chr(10).join(f"- **{k}**: {v}" for k, v in _answer_rows(case)))
-        st.markdown("**정답 근거**")
-        st.markdown(explain_md(seed))
-        pre = summary_for(case, precheck.get(case["id"]))
-        (st.warning if "확인 필요" in pre else st.success)(f"사전점검(Claude): {pre}")
+        st.markdown(summary)
+    with answer_col:
+        st.markdown("#### 판정 결과")
+        table = ["| 항목 | 판정 |", "|---|---|"]
+        table += [f"| {k} | {v} |" for k, v in _answer_rows(case)]
+        st.markdown(chr(10).join(table))
+    with why_col:
+        st.markdown("#### 판정 근거")
+        st.markdown(detail or "_점수를 매기지 않는 케이스_")
 
-    memo = st.text_input(
-        "메모 (수정필요일 때 이유)",
+    memo_col, *buttons = st.columns([4, 1.2, 1.4, 1.2, 1, 1])
+    memo = memo_col.text_input(
+        "메모",
         value=(fixes.get(case["id"]) or {}).get("memo", ""),
         key=f"memo-{case['id']}",
+        placeholder="메모 (수정필요일 때 이유를 적는다)",
+        label_visibility="collapsed",
     )
-    a, b, c, d, e = st.columns(5)
+    a, b, c, d, e = buttons
 
     def go(step: int) -> None:
         st.session_state["pos"] = pos + step
 
-    if a.button("✅ OK", type="primary", use_container_width=True):
+    if a.button("✅ 맞음", type="primary", use_container_width=True):
         review_store.record(case, review_store.OK)
         st.session_state["pos"] = pos if wanted != "전체" else pos + 1  # the list shrinks itself
         st.rerun()

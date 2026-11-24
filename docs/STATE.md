@@ -24,6 +24,7 @@
 - 데이터(결정적): `python db/seed.py` → `build_seeds.py` → `build_cases.py` → `check_cases.py` → `build_fewshot.py`. 그룹 크기는 `db/seed.py`의 `GROUP_SIZES`
 - Run 설정: `python scripts/make_run_config.py Run-02 --parent Run-01 --set prompt_variant.fewshot=3`
 - **한 주소로 전부**: `python -m streamlit run hub.py --server.port 8501` → http://localhost:8501 (케이스 검수 / 신고 분석 / 실험 결과, 백엔드는 내부에서 시작·기본 Fake, 실제 모델은 `$env:TRIAGE_LLM_BACKEND="claude-cli"`)
+- **화면 코드를 고친 뒤에는 8501 서버를 재시작**한다(`.streamlit/config.toml`에서 파일 변경 감지를 껐다). 검수 화면 용어: 판정 결과 / 판정 근거
 - 평가: `triage-eval run configs/runs/Run-01.yaml --limit N --allow-unreviewed` → `triage-eval report`. 서버(Fake): `$env:TRIAGE_FAKE_LLM="1"; triage-serve --port 8000`
 - 검수: `build_review_sheet.py`(review/는 gitignore) → `apply_review.py`(`data/review.json`에 지문 기록)
 - 구조: `domain/{rules,queries,tools,schemas,chain,rubric,metrics}.py`, `webui.py`+`app.py`, `prompts/`, `data/`, `triage.yaml`, `eval_spec.yaml`

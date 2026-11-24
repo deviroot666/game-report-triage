@@ -1,0 +1,12 @@
+# 실사용자용 화면: 개발자 기능(자동 새로고침 안내, 메뉴, 배포 버튼)을 숨긴다.
+# 코드를 고친 뒤에는 서버를 다시 시작해야 반영된다.
+[server]
+fileWatcherType = "none"   # "Source file changed / Rerun / Always rerun" 안내를 띄우지 않는다
+runOnSave = false
+
+[client]
+toolbarMode = "viewer"     # Rerun·Settings·Print·Deploy 등 개발자 메뉴를 숨긴다
+showErrorDetails = "none"  # 오류 시 코드 경로(traceback)를 사용자에게 보이지 않는다
+
+[browser]
+gatherUsageStats = false

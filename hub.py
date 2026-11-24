@@ -25,8 +25,10 @@ from triage_core.api import create_project_app  # noqa: E402
 from triage_core.project import load_project  # noqa: E402
 
 import webui  # noqa: E402
+from ui_ko import inject_ko_chrome  # noqa: E402
 
 st.set_page_config(page_title="게임 신고 허브", layout="wide")
+inject_ko_chrome()
 
 
 def _free_port() -> int:

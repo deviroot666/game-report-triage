@@ -7,7 +7,7 @@ import os
 
 import httpx
 
-from domain.labels_ko import LABEL_KO
+from domain.labels_ko import LABEL_KO, pretty_game_id
 
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 STEPS = ("classify", "extract", "lookup", "score")
@@ -104,7 +104,7 @@ def extracted_view(ctx: dict) -> dict:
     return {
         "신고 유형": ", ".join(LABEL_KO.get(c, c) for c in classify.get("categories") or []) or "-",
         "주 유형": LABEL_KO.get(primary, primary) or "-",
-        "게임 ID": extract.get("game_id") or "-",
+        "게임 ID": pretty_game_id(extract.get("game_id")),
         "신고 대상": extract.get("target_user") or "-",
         "다른 대상": ", ".join(extract.get("other_targets") or []) or "-",
         "신고 내용": extract.get("report_content") or "-",
@@ -199,7 +199,7 @@ def queue_rows(entries: list[dict]) -> list[dict]:
             "점수": e["priority_score"],
             "상태": status_label(e["status"])[0],
             "신고 대상": e["target"] or "-",
-            "게임 ID": e["game_id"] or "-",
+            "게임 ID": pretty_game_id(e["game_id"]),
             "권장 조치": e["action"] or "-",
             "요청 ID": e["request_id"][:8],
         }

@@ -43,11 +43,17 @@ URGENCY = {
 }
 
 
-def _status_answer(title: str, why: str) -> str:
-    return f"#### {title}\n\n{why}"
+def _status_answer(title: str, why: str) -> tuple[str, str]:
+    return f"#### {title}\n\n{why}", ""
 
 
 def explain_md(seed: dict) -> str:
+    summary, detail = explain_parts(seed)
+    return summary + (chr(10) * 2 + detail if detail else "")
+
+
+def explain_parts(seed: dict) -> tuple[str, str]:
+    """(결론 문단, 점수 표·특이사항). 화면에서 서로 다른 자리에 놓는다."""
     sc = seed["scenario"]
     if sc.get("format_variant") in ("empty", "symbols", "emoji"):
         return _status_answer(
@@ -81,8 +87,8 @@ def explain_md(seed: dict) -> str:
         fact = CLAIM_SENTENCE[f["claim"]] + "."
 
     out = [
-        f"#### :{URGENCY[j.priority][0]}-badge[긴급도 {URGENCY[j.priority][1]}] "
-        f"{j.priority_score}점 → {ACTION_KO[j.recommended_action]}",
+        f"##### :{URGENCY[j.priority][0]}-badge[긴급도 {URGENCY[j.priority][1]}] "
+        f"{j.priority_score}/100점 → {ACTION_KO[j.recommended_action]}",
         f"**{category}** 신고. {fact}",
     ]
     if j.capped:
@@ -99,10 +105,10 @@ def explain_md(seed: dict) -> str:
     else:
         impact = f"{mode}" + (" +5" if f["mode"] == "ranked" else " +0")
         impact += f" · 피해 {f['victims']}명(신고문 기준)" + (" +5" if f["victims"] >= 3 else " +0")
-    out += [
-        "",
+    summary = chr(10).join(out)
+    out = [
         "| 항목 | 점수 | 이유 |",
-        "|---|---:|---|",
+        "|---|:---:|---|",
         f"| 심각도 | {j.severity_points} / 40 | {category} 유형의 기본 점수 |",
         f"| 증거 | {j.evidence_points} / 30 | {EVIDENCE_WHY[j.evidence_score]} |",
         f"| 재범 | {j.recidivism_points} / 20 | {recid} |",
@@ -111,4 +117,4 @@ def explain_md(seed: dict) -> str:
     ]
     if j.flags:
         out += ["", "**특이사항**"] + [f"- {FLAG_KO[x]}" for x in j.flags]
-    return "\n".join(out)
+    return summary, chr(10).join(out)

@@ -107,7 +107,7 @@ def test_the_review_screen_renders_a_case_with_its_answer_and_precheck():
     app = AppTest.from_file(str(ROOT / "review_app.py"), default_timeout=30).run()
     assert not app.exception
     assert any("검수 진행" in t.value for t in app.sidebar.title)
-    assert any("정답 근거" in m.value for m in app.markdown)
-    assert any("사전점검(Claude)" in w.value for w in [*app.success, *app.warning])
+    assert any("판정 근거" in m.value for m in app.markdown)
+    assert any("AI 사전점검" in m.value for m in app.markdown)
     labels = {b.label for b in app.button}
-    assert {"✅ OK", "⚠️ 수정필요", "↩ 결정 취소"} <= labels
+    assert {"✅ 맞음", "⚠️ 수정필요", "↩ 결정 취소"} <= labels
