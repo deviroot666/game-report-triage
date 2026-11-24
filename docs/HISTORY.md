@@ -1,5 +1,11 @@
 # HISTORY
 
+## 2026-11-24 — README와 정적 prefix 길이 측정 (실제 API 전)
+- 한 일: `README.md`(설치·실행·평가 데이터·캐시·가격·테스트), `scripts/measure_prefix.py`(키가 있으면 `count_tokens`, 없으면 추정이라고 표시하고 chars/4)
+- 발견: 추정치로는 baseline(few-shot 0, rubric v1)의 classify 261·extract 265·lookup 488·score 378로 전부 최소 캐시 길이(512 tokens, 공식 문서) 미만 → 캐시 미적용. few-shot 3 + rubric v2에서도 extract(576)·score(1382)만 넘음. 한글 토큰 수는 chars/4보다 클 가능성이 커서 실제 측정 전에는 확정할 수 없음
+- 확인: `pytest -q` 124 passed, `ruff check .` 통과. 실제 API는 호출하지 않음
+- 다음 할 일: 키로 prefix 실측 → 사람 검수 → Run-01 `--limit 5` 비용 측정(승인)
+
 ## 2026-11-24 — SPEC을 구현에 맞춤 (사용자 승인)
 - 한 일: §1.3(재범은 90일 내 제재, 피해 인원은 신고문 값), §2(`[광고]` 토큰), §4.1(cot는 LLM Step 전부에 적용), §5.4(selected는 신고자 행 제외), §6.2(템플릿 작성기가 gen 대체), §9(세션 검토 큐, 모델 토글)
 - 참고: 이 커밋에는 앞서 ruff가 바꿔 둔 §4.1 코드 블록 포맷 변경(내용 동일)이 함께 들어감

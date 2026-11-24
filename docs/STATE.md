@@ -5,6 +5,7 @@
 
 ## 다음 할 일
 - **사람 검수(사용자)**: `data/cases.jsonl` 120건 전부 `label_status: unreviewed`. 신고문이 정답 라벨과 맞는지 읽고 `reviewed`로 바꿔야 test Run 가능(아니면 `--allow-unreviewed`)
+- **먼저**: 키가 있는 상태에서 `python scripts/measure_prefix.py`로 실제 prefix 길이 확인. 글자 수 추정으로는 baseline(few-shot 0·rubric v1)의 모든 Step이 최소 캐시 길이 512 tokens 미만이라 캐시가 안 걸릴 수 있음(한글은 추정이 과소일 가능성)
 - G6(실제 API 필요, 승인 후): Run-01 → `--limit 5`로 비용 측정·보고 → 승인 → 실행. Run-02~06은 채택 결과에 따라 parent를 정해 config 작성(지금은 Run-01만 있음)
 - (완료) SPEC 이탈 6건(selected의 신고자 행 제외, 세션 검토 큐, 템플릿 신고문, 요청별 models, [광고] 토큰·피해 인원 명시·제재 90일, cot 전 Step 적용)은 사용자 승인으로 SPEC에 반영함
 
