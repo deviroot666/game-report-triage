@@ -1,5 +1,12 @@
 # HISTORY
 
+## 2026-11-24 — CLI 백엔드로 game 체인을 실제 모델로 실행 확인
+- 한 일: core의 `claude-cli` 백엔드로 game 체인(classify→extract→lookup→score)을 임시 폴더에서 Run-01 설정(repeats 1, concurrency 3, 3케이스)으로 끝까지 실행. `measure_prefix`는 CLI 백엔드에서 추정이라고 표시, README에 CLI 백엔드 사용법·한계 추가
+- 결과(3케이스, 검수 전 데이터라 `--allow-unreviewed`): 분류 1.0, 추출 1.0, tool 재현율 1.0, priority within_1 1.0, flags f1 0.0, 실패 유형 priority_off_by_n 2·wrong_label 1·evidence_off_by_n 1. 평균 지연 36초/케이스, 정가 환산 $0.0144. 3케이스라 성능 결론은 낼 수 없음(배선과 형식 확인용)
+- 발견: 짧은 프롬프트의 모델이 `priority_score: 175`처럼 합계가 불일치하는 값을 내기도 함 → `score_consistency` 지표가 필요한 이유(실제 rubric 프롬프트에서는 다를 수 있음)
+- 확인: game `pytest -q` 통과, `ruff check .` 통과
+- 다음 할 일: 사람 검수 → Run-01 확대 실행(승인) → Run-02~06
+
 ## 2026-11-24 — Run 설정 생성 도구 (키 없이 가능한 작업)
 - 한 일: `scripts/make_run_config.py`(parent 설정에서 `--set path=value`로 한 변수 그룹만 바꾼 `configs/runs/Run-XX.yaml` 생성), `tests/test_make_run_config.py` 10개, README 사용법
 - 결정: core의 `change_groups`/`check_one_variable`로 검사해 `triage-eval run`과 같은 기준 적용 / parent에 없는 경로(오타)·변화 없음·2그룹 이상은 거부(`--allow-multi`로만 예외) / `models.*`로 전 Step 모델 변경(한 그룹) / `changed`는 prompt_variant면 키 이름(fewshot), 그 외는 그룹명 / 기존 파일은 `--force` 없이는 덮어쓰지 않음

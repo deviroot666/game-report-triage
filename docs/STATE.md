@@ -7,7 +7,8 @@
 - **사람 검수(사용자)**: `python scripts/build_review_sheet.py` → `review/cases_review.xlsx`에서 120건을 읽고 `검수` 칸에 OK/수정필요 → `python scripts/apply_review.py`. 아직 120건 전부 unreviewed(test Run은 reviewed여야 함, 아니면 `--allow-unreviewed`). 수정필요 건은 메모와 함께 알려주면 템플릿/라벨을 고침
 - **먼저**: 키가 있는 상태에서 `python scripts/measure_prefix.py`로 실제 prefix 길이 확인. 글자 수 추정으로는 baseline(few-shot 0·rubric v1)의 모든 Step이 최소 캐시 길이 512 tokens 미만이라 캐시가 안 걸릴 수 있음(한글은 추정이 과소일 가능성)
 - **일정**: 제출은 목요일(11/26). Max 크레딧은 구독 후 약 7일(11/27쯤)부터 연결 가능해 일정이 빠듯함 → 수요일 오전에 claude.ai 결제의 "API 크레딧" 확인, 없으면 정오쯤 소액 충전 여부 결정(사용자)
-- G6(실제 API 필요, 승인 후): Run-01 → `--limit 5`로 비용 측정·보고 → 승인 → 실행. Run-02~06은 채택 결과에 따라 parent를 정해 config 작성(지금은 Run-01만 있음)
+- **API 키 없이 실제 모델 Run 가능**: `$env:TRIAGE_LLM_BACKEND="claude-cli"`(구독 로그인, core SPEC §3.1). 실제 CLI로 Run-01 설정의 3케이스(반복 1)를 끝까지 실행해 확인(분류·추출·도구 사용 정답, 3케이스 76초). 정확한 한도 소모는 더 큰 배치로 재야 함(3케이스는 1% 미만). 이 백엔드의 Run끼리만 비교 가능
+- G6(실제 Run, 승인 후): Run-01 → `--limit 5`로 비용 측정·보고 → 승인 → 실행. Run-02~06은 채택 결과에 따라 parent를 정해 config 작성(지금은 Run-01만 있음)
 - (완료) SPEC 이탈 6건(selected의 신고자 행 제외, 세션 검토 큐, 템플릿 신고문, 요청별 models, [광고] 토큰·피해 인원 명시·제재 90일, cot 전 Step 적용)은 사용자 승인으로 SPEC에 반영함
 
 ## 막힌 점

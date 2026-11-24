@@ -29,6 +29,19 @@ triage-eval run configs/runs/Run-01.yaml --limit 3 --allow-unreviewed
 triage-eval report                     # reports/history.csv + eval_results.xlsx
 ```
 
+### API 키 없이 실제 모델로 (Claude Code CLI 백엔드)
+
+`claude` CLI로 로그인돼 있으면 구독 한도로 실제 Claude를 부를 수 있다(core의 `TRIAGE_LLM_BACKEND=claude-cli`, 한계는 core SPEC §3.1).
+
+```powershell
+$env:TRIAGE_LLM_BACKEND = "claude-cli"
+triage-eval run configs/runs/Run-01.yaml --limit 5 --allow-unreviewed
+```
+
+- API 키가 환경에 있어도 쓰지 않는다. 비용 열은 API 정가 **환산값**이다(실제 청구 아님).
+- `cache_control`·`effort`를 지정할 수 없고 모델의 사고 토큰이 출력에 포함되며 tool 호출은 JSON 흉내라서, **이 백엔드로 얻은 Run은 API Run과 비교할 수 없다**(Run 기록의 `llm_backend`가 다르면 거부). 제출물에는 어떤 백엔드로 얻은 결과인지 명시한다.
+- 같은 백엔드로 Run-01부터 끝까지 이어가야 parent 비교가 성립한다.
+
 Fake 모드의 점수·유형은 스키마 stub 값이다(배선 확인용). 실제 품질은 API로 돌려야 알 수 있다.
 
 ## 평가 데이터

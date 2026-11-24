@@ -26,7 +26,8 @@ def make_client():
     except MissingApiKeyError:
         return FakeLLMClient(), False
     client = create_client(settings, models=load_models(ROOT), pricing=load_pricing(ROOT))
-    return client, not settings.fake_llm
+    # only the Messages API has a real count_tokens; fake mode and the CLI backend estimate
+    return client, settings.backend == "api" and not settings.fake_llm
 
 
 def main() -> int:
