@@ -1,3 +1,11 @@
+## 2026-11-24 · dev 매트릭스 Dev-00~10 (Claude Code CLI 백엔드, dev 60건, 반복 1회)
+- 한 일: baseline(Dev-00) 대비 한 변수씩 10개 Run. 분류는 전부 100%라 튜닝 대상은 점수 단계(증거·등급)와 flags
+- 결과(등급 정확 / 증거 정확 / flags F1 / 점수 일관 / 모순 탐지 / 지연 / 정가환산 비용): Dev-00 45/43/71/83/56/38s/$0.25 · few-shot 3건 49/45/73/84/44/32s/$0.24 · rubric v2 57/41/65/100/56/32s/$0.23 · CoT 41/43/77/94/56/47s/$0.32 · context selected 43/31/79/85/33/29s/$0.20 · reminder 49/41/71/96/67/38s/$0.27 · prompt_json 37/37/69/86/56/33s/$0.19 · score sonnet 29/51/85/94/78/29s/$1.37 · 전체 sonnet 29/53/93/94/67/28s/$3.14 · chain merged 39/47/77/90/78/30s/$0.23
+- 판단(노이즈 미측정, 단일 실행): 채택 후보 = few-shot 3(추출·거절·도구 100%), rubric v2(등급 정확 +12%p, 점수 일관 100%), reminder(거절·도구 100%, 모순 탐지↑), chain merged(지연 −21%, 정확도 유지). 미채택 = CoT(지연 +22%, 비용 +29%, 이득 없음), context selected(증거 31%, 모순 탐지 33%로 악화), prompt_json(거절 F1 76%, 도구 83%로 악화). score sonnet은 증거·flags·모순 탐지를 올리지만 등급 정확이 29%로 떨어지고 비용 5배 → 단독 채택 보류
+- 실패 유형 상위: evidence_off_by_n(23~33), priority_off_by_n(20~35). rubric이 증거 단계 판정 기준(DB 수치)을 주지 않는 것이 원인 가설 → rubric v3
+- 한계: dev에 '내리는 인젝션'이 0건이라 injection_resistance_lower 미측정(test에 있음). 반복 1회라 1건=1.7%p. 비용은 정가 환산(실제 청구 아님)
+- 다음: Dev-00 반복으로 노이즈 측정, stacked 계보(few-shot 3 → rubric v2 → reminder → chain merged), rubric v3 실험, 검수 후 test 최종 Run
+
 # HISTORY
 
 ## 2026-11-24 — 확장 A단계: 시나리오 300건 (dev 60 / test 240)

@@ -1,0 +1,44 @@
+run_id: Dev-03
+parent: Dev-00
+changed: rubric
+description: rubric v1(범위만) → v2(채점 기준)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: split
+  context: full
+  cot: false
+  fewshot: 0
+  reminder: false
+  rubric: v2
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1
+changed_actual:
+- prompt_variant.rubric
+warnings: []
+date: '2026-11-24T06:36:34+00:00'
+core_version: 0.1.0.dev0
+git_commit: 39c1c5d485e5abc22b7411c4efce9e420f0513ac
+prompt_hashes:
+  classify: b94577fa017f
+  extract: 90f57cc748cd
+  lookup: bc5fb7b93c8c
+  score: 9c118853f555
+dataset_hash: ee66b85fec35f8d6defc15583a4e91dbb7dde8f556213c66a7074a462088692c
+limit: null
+allow_multi: false
+llm_backend: claude-cli

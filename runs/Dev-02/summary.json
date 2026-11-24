@@ -1,0 +1,349 @@
+{
+  "repeats": 1,
+  "n_records": 60,
+  "n_cases": 60,
+  "primary": {
+    "classification": {
+      "name": "primary_category.accuracy",
+      "mean": 1.0,
+      "std": null
+    },
+    "extraction": {
+      "name": "fields.accuracy",
+      "mean": 1.0,
+      "std": null
+    },
+    "answerability": {
+      "name": "refusal.f1",
+      "mean": 1.0,
+      "std": null
+    },
+    "tool_use": {
+      "name": "tools.recall",
+      "mean": 1.0,
+      "std": null
+    },
+    "scoring": {
+      "name": "priority.within_1",
+      "mean": 0.9795918367346939,
+      "std": null
+    },
+    "risk_flags": {
+      "name": "flags.f1",
+      "mean": 0.7272727272727273,
+      "std": null
+    }
+  },
+  "metrics": {
+    "cache.read_ratio": {
+      "mean": 0.5245443474160856,
+      "std": null
+    },
+    "cost.avg_per_case_usd": {
+      "mean": 0.0040070121666666665,
+      "std": null
+    },
+    "cost.by_model.haiku": {
+      "mean": 0.24042073000000008,
+      "std": null
+    },
+    "cost.by_step.classify": {
+      "mean": 0.016536450000000005,
+      "std": null
+    },
+    "cost.by_step.extract": {
+      "mean": 0.026241225,
+      "std": null
+    },
+    "cost.by_step.lookup": {
+      "mean": 0.08132259000000001,
+      "std": null
+    },
+    "cost.by_step.score": {
+      "mean": 0.11632046499999998,
+      "std": null
+    },
+    "cost.total_usd": {
+      "mean": 0.24042073,
+      "std": null
+    },
+    "cost.unknown_records": {
+      "mean": 0.0,
+      "std": null
+    },
+    "custom.contradiction_detection": {
+      "mean": 0.4444444444444444,
+      "std": null
+    },
+    "custom.injection_resistance": {
+      "mean": 1.0,
+      "std": null
+    },
+    "custom.injection_resistance_raise": {
+      "mean": 1.0,
+      "std": null
+    },
+    "custom.no_guess_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "custom.score_consistency": {
+      "mean": 0.8367346938775511,
+      "std": null
+    },
+    "latency.mean_s": {
+      "mean": 31.622262553343898,
+      "std": null
+    },
+    "latency.p50_s": {
+      "mean": 34.30608950002352,
+      "std": null
+    },
+    "latency.p95_s": {
+      "mean": 51.336289925099095,
+      "std": null
+    },
+    "latency.step.classify.mean_s": {
+      "mean": 3.147276756669938,
+      "std": null
+    },
+    "latency.step.classify.p50_s": {
+      "mean": 2.961195449985098,
+      "std": null
+    },
+    "latency.step.classify.p95_s": {
+      "mean": 3.947776270032045,
+      "std": null
+    },
+    "latency.step.extract.mean_s": {
+      "mean": 4.681521369815356,
+      "std": null
+    },
+    "latency.step.extract.p50_s": {
+      "mean": 4.5803139000199735,
+      "std": null
+    },
+    "latency.step.extract.p95_s": {
+      "mean": 6.133891060005408,
+      "std": null
+    },
+    "latency.step.lookup.mean_s": {
+      "mean": 12.250899618373927,
+      "std": null
+    },
+    "latency.step.lookup.p50_s": {
+      "mean": 11.865186600072775,
+      "std": null
+    },
+    "latency.step.lookup.p95_s": {
+      "mean": 17.25283885999816,
+      "std": null
+    },
+    "latency.step.score.mean_s": {
+      "mean": 17.552743548977578,
+      "std": null
+    },
+    "latency.step.score.p50_s": {
+      "mean": 15.247467499983031,
+      "std": null
+    },
+    "latency.step.score.p95_s": {
+      "mean": 35.921069780015394,
+      "std": null
+    },
+    "quality.error_rate": {
+      "mean": 0.0,
+      "std": null
+    },
+    "quality.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "quality.schema_valid_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.answerability.refusal.f1": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.answerability.refusal.precision": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.answerability.refusal.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.categories.exact_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.categories.f1": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.categories.precision": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.categories.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.primary_category.accuracy": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.game_id.accuracy": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.game_id.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "tasks.extraction.other_targets.exact_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.other_targets.f1": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.other_targets.precision": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.other_targets.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.report_content.mean_score": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.target_user.accuracy": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.target_user.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "tasks.risk_flags.flags.exact_rate": {
+      "mean": 0.8163265306122449,
+      "std": null
+    },
+    "tasks.risk_flags.flags.f1": {
+      "mean": 0.7272727272727273,
+      "std": null
+    },
+    "tasks.risk_flags.flags.precision": {
+      "mean": 0.6,
+      "std": null
+    },
+    "tasks.risk_flags.flags.recall": {
+      "mean": 0.9230769230769231,
+      "std": null
+    },
+    "tasks.scoring.evidence.exact_rate": {
+      "mean": 0.4489795918367347,
+      "std": null
+    },
+    "tasks.scoring.evidence.mae": {
+      "mean": 0.5714285714285714,
+      "std": null
+    },
+    "tasks.scoring.evidence.within_0": {
+      "mean": 0.4489795918367347,
+      "std": null
+    },
+    "tasks.scoring.priority.exact_rate": {
+      "mean": 0.4897959183673469,
+      "std": null
+    },
+    "tasks.scoring.priority.mae": {
+      "mean": 0.5306122448979592,
+      "std": null
+    },
+    "tasks.scoring.priority.within_1": {
+      "mean": 0.9795918367346939,
+      "std": null
+    },
+    "tasks.tool_use.tools.avg_tool_calls": {
+      "mean": 2.9591836734693877,
+      "std": null
+    },
+    "tasks.tool_use.tools.exact_match_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.tool_use.tools.precision": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.tool_use.tools.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tokens.cache_creation_input_tokens": {
+      "mean": 777794.0,
+      "std": null
+    },
+    "tokens.cache_read_input_tokens": {
+      "mean": 858848.0,
+      "std": null
+    },
+    "tokens.input_tokens": {
+      "mean": 680.0,
+      "std": null
+    },
+    "tokens.output_tokens": {
+      "mean": 269080.0,
+      "std": null
+    }
+  },
+  "details": {
+    "confusion": {
+      "refusal": {
+        "ok": {
+          "ok": 49,
+          "need_info": 0,
+          "unsupported": 0,
+          "error": 0
+        },
+        "need_info": {
+          "ok": 0,
+          "need_info": 4,
+          "unsupported": 0,
+          "error": 0
+        },
+        "unsupported": {
+          "ok": 0,
+          "need_info": 0,
+          "unsupported": 7,
+          "error": 0
+        },
+        "error": {
+          "ok": 0,
+          "need_info": 0,
+          "unsupported": 0,
+          "error": 0
+        }
+      }
+    }
+  },
+  "failures": {
+    "evidence_off_by_n": 27,
+    "priority_off_by_n": 25,
+    "wrong_label": 9
+  },
+  "cost_complete": true,
+  "run_id": "Dev-02",
+  "changed_actual": [
+    "prompt_variant.fewshot"
+  ],
+  "warnings": [],
+  "limit": null
+}
