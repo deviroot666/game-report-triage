@@ -8,7 +8,10 @@ import streamlit as st
 
 import webui
 
-st.set_page_config(page_title="게임 신고 검토", layout="wide")
+try:  # the hub (hub.py) already set the page config
+    st.set_page_config(page_title="게임 신고 검토", layout="wide")
+except st.errors.StreamlitAPIException:
+    pass
 st.session_state.setdefault("current", None)  # the response shown in the result area
 st.session_state.setdefault("queue", {})  # request_id -> response (this browser session)
 

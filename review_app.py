@@ -56,7 +56,10 @@ def _answer_rows(case: dict) -> list[tuple[str, str]]:
 
 
 def main() -> None:
-    st.set_page_config(page_title="케이스 검수", layout="wide")
+    try:  # the hub (hub.py) already set the page config
+        st.set_page_config(page_title="케이스 검수", layout="wide")
+    except st.errors.StreamlitAPIException:
+        pass
     cases = _load(build_cases.CASES)
     seeds = _seeds()
     precheck = load_precheck()
