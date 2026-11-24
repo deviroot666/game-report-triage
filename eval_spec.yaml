@@ -1,0 +1,31 @@
+# SPEC §7. Expected keys equal each field's `path` (tool_calls: <step>.tools).
+tasks:
+  classification:
+    primary: primary_category.accuracy
+    fields:
+      primary_category: {grader: exact, path: classify.primary_category}
+      categories:       {grader: set,   path: classify.categories}
+  extraction:
+    primary: fields.accuracy
+    fields:
+      game_id:        {grader: exact_nullable, path: extract.game_id}
+      target_user:    {grader: exact_nullable, path: extract.target_user}
+      other_targets:  {grader: set,            path: extract.other_targets}
+      report_content: {grader: keywords,       path: extract.report_content}
+  answerability:
+    primary: refusal.f1
+    fields:
+      refusal: {grader: answer_status}
+  tool_use:
+    primary: tools.recall
+    fields:
+      tools: {grader: tool_calls, step: lookup}
+  scoring:
+    primary: priority.within_1
+    fields:
+      evidence: {grader: ordinal, path: score.evidence_score, order: [0, 1, 2], tolerance: 0}
+      priority: {grader: ordinal, path: score.priority, order: [P4, P3, P2, P1], tolerance: 1}
+  risk_flags:
+    primary: flags.f1
+    fields:
+      flags: {grader: set, path: score.flags}
