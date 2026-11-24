@@ -1,0 +1,174 @@
+"""Streamlit review screen: intake -> processing -> result -> (missing info) supplement -> queue.
+
+Run the backend first (`triage-serve`), then `streamlit run app.py`. BACKEND_URL points the UI at
+the backend; the UI never calls the model itself.
+"""
+
+import streamlit as st
+
+import webui
+
+st.set_page_config(page_title="게임 신고 검토", layout="wide")
+st.session_state.setdefault("current", None)  # the response shown in the result area
+st.session_state.setdefault("queue", {})  # request_id -> response (this browser session)
+
+
+def render_status(response: dict) -> None:
+    label, color = webui.status_label(response["status"])
+    st.markdown(f":{color}-badge[{label}]")
+
+
+def render_model_toggle() -> dict | None:
+    st.sidebar.header("모델 선택")
+    st.sidebar.caption("Step별로 모델을 바꿔 비교할 수 있습니다 (이 요청에만 적용).")
+    selected = {
+        step: st.sidebar.selectbox(
+            step, webui.MODELS, index=webui.MODELS.index(webui.DEFAULT_MODEL), key=f"model_{step}"
+        )
+        for step in webui.STEPS
+    }
+    return webui.model_choices(selected)
+
+
+def remember(response: dict) -> None:
+    st.session_state["current"] = response
+    st.session_state["queue"][response["request_id"]] = response
+
+
+def render_need_info(response: dict, models: dict | None) -> None:
+    ctx = webui.ctx_of(response)
+    missing = (ctx.get("extract") or {}).get("missing_fields") or []
+    st.subheader("정보가 더 필요합니다")
+    for question in response["result"]["follow_up_questions"]:
+        st.write(f"- {question}")
+    with st.form("supplement_form"):
+        fields = {}
+        if "game_id" in missing:
+            fields["game_id"] = st.text_input("게임 ID (M-YYMMDD-NNNN)")
+        if "target_user" in missing:
+            fields["target_user"] = st.text_input("신고 대상 닉네임")
+        again = st.form_submit_button("추가 정보로 다시 분석")
+    if again:
+        given = {k: v.strip() for k, v in fields.items() if v.strip()}
+        if not given:
+            st.warning("입력한 값이 없습니다.")
+            return
+        try:
+            with st.spinner("다시 분석하는 중..."):
+                remember(webui.supplement(response["request_id"], given, models))
+        except webui.BackendError as exc:
+            st.error(str(exc))
+            return
+        st.rerun()
+
+
+def render_claims_vs_facts(response: dict) -> None:
+    """The report's claims and the database's facts side by side, never mixed."""
+    ctx = webui.ctx_of(response)
+    left, right = st.columns(2)
+    with left:
+        st.markdown("#### 신고 내용 (신고자 주장)")
+        for key, value in webui.extracted_view(ctx).items():
+            st.write(f"**{key}**: {value}")
+    with right:
+        st.markdown("#### 조회 사실 (DB 도구 결과)")
+        rows = webui.facts_rows(ctx)
+        if rows:
+            st.dataframe(rows, hide_index=True, width="stretch")
+        else:
+            st.write("조회한 사실이 없습니다.")
+    checks = webui.claims_rows(ctx)
+    if checks:
+        st.markdown("#### 주장 vs 사실")
+        st.dataframe(checks, hide_index=True, width="stretch")
+
+
+def render_score(ctx: dict) -> None:
+    score = ctx.get("score")
+    if not score:
+        return
+    top = st.columns(3)
+    top[0].metric("검토 우선순위", score["priority"])
+    top[1].metric("점수", score["priority_score"])
+    top[2].metric("증거 완성도", f"{score['evidence_score']} / 2")
+    st.markdown(f"**권장 조치**: {webui.ACTION.get(score['recommended_action'], '-')}")
+    for part in webui.score_breakdown(score):
+        st.progress(
+            min(part["점수"] / part["만점"], 1.0),
+            text=f"{part['항목']} {part['점수']} / {part['만점']}",
+        )
+    for message in webui.flag_messages(score):
+        st.warning(message)
+    st.info(score["rationale"])
+
+
+def render_traces(response: dict) -> None:
+    with st.expander("처리 과정 (trace)"):
+        st.dataframe(webui.trace_rows(response), hide_index=True, width="stretch")
+        st.json(webui.ctx_of(response), expanded=False)
+
+
+def render_result(models: dict | None) -> None:
+    response = st.session_state["current"]
+    if response is None:
+        st.caption("분석 결과가 여기에 표시됩니다.")
+        return
+    render_status(response)
+    status, ctx = response["status"], webui.ctx_of(response)
+    if status == "need_info":
+        render_claims_vs_facts(response)
+        render_need_info(response, models)
+    elif status == "unsupported":
+        st.info("신고로 보기 어려운 글입니다 (결제 문의·건의·이의제기·버그 제보 등).")
+    elif status == "error":
+        st.error(f"분석 중 오류가 났습니다: {response['result']['stop_reason']}")
+    else:
+        render_score(ctx)
+        render_claims_vs_facts(response)
+    render_traces(response)
+
+
+def render_queue() -> None:
+    entries = [webui.queue_entry(r) for r in st.session_state["queue"].values()]
+    if not entries:
+        st.caption("이번 세션에서 분석한 신고가 없습니다.")
+        return
+    st.caption("이번 세션에서 분석한 신고를 우선순위 점수 순으로 보여줍니다.")
+    st.dataframe(webui.queue_rows(entries), hide_index=True, width="stretch")
+    if st.button("서버 상태로 새로고침"):
+        for rid in list(st.session_state["queue"]):
+            try:
+                state = webui.fetch(rid)
+            except webui.BackendError as exc:
+                st.error(str(exc))
+                break
+            st.session_state["queue"][rid]["status"] = state["status"]
+        st.rerun()
+
+
+st.title("게임 신고 검토 우선순위")
+models = render_model_toggle()
+intake_tab, queue_tab = st.tabs(["신고 접수·결과", "검토 큐"])
+
+with intake_tab:
+    with st.form("intake_form"):
+        report_text = st.text_area("신고 내용", height=160)
+        cols = st.columns(2)
+        reporter_id = cols[0].text_input("신고자 ID", value="U001")
+        game_id = cols[1].text_input("게임 ID (선택)")
+        submitted = st.form_submit_button("분석")
+    if submitted:
+        if not report_text.strip():
+            st.warning("신고 내용을 입력하세요.")
+        else:
+            try:
+                with st.spinner("분석하는 중..."):
+                    remember(
+                        webui.analyze(report_text, reporter_id, game_id.strip() or None, models)
+                    )
+            except webui.BackendError as exc:
+                st.error(str(exc))
+    render_result(models)
+
+with queue_tab:
+    render_queue()

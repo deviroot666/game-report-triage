@@ -1,5 +1,13 @@
 # HISTORY
 
+## 2026-11-24 — G5 완료 (웹·평가 설정·Fake 모드 동작)
+- 한 일: `triage.yaml`·`eval_spec.yaml`·`models.yaml`·`pricing.yaml`·`configs/runs/Run-01.yaml`, `domain/metrics.py`(score_consistency·contradiction_detection·injection_resistance·no_guess_rate), `webui.py`(백엔드 호출·표시 가공)+`app.py`(Streamlit: 접수·결과·정보 부족 보충·검토 큐·모델 토글), extract에 접수 화면 game_id 힌트, 테스트 30개(`test_metrics/project/webui/app`)
+- 결정: 검토 큐는 core `GET /requests`(v0.2 제외) 대신 이번 세션에서 분석한 요청 목록 / 모델 토글은 core API의 요청별 `models`로 구현(기본값과 다른 step만 전송) / 지표는 계산 불가면 0이 아니라 생략(오류 케이스는 contradiction_detection 분모에 넣어 miss로 셈) / Run-01만 작성(Run-02~06의 parent는 채택 결과에 의존)
+- 확인: `pytest -q` 124 passed, `ruff check .` 통과. Streamlit `AppTest`로 ok·need_info→보충·unsupported·백엔드 다운·모델 토글·큐 정렬을 실제 체인·도구·DB(가짜 LLM)에 대해 검증. 테스트 밖에서도 실제 `triage-serve`(Fake)와 `streamlit run`을 띄워 curl(분석 ok, `models` 적용, 잘못된 alias 422, 없는 요청 404)과 브라우저(접수→결과→큐)로 확인
+- 발견·수정: 브라우저에서 "권장 조치"가 metric 칸에서 잘려 보여 metric 밖으로 이동 / 테스트 하네스가 호출마다 닫히는 클라이언트를 재사용해 실패(실제 코드 아님) / `use_container_width` deprecation 제거
+- 한계: Fake 모드라 화면의 점수·유형은 stub 값(실제 추출·판정은 live에서 미검증)
+- 다음 할 일: 사람 검수(사용자) → G6 (실제 Run, 승인 필요)
+
 ## 2026-11-24 — G4 완료 (few-shot)
 - 한 일: `scripts/build_fewshot.py`(dev 케이스의 정상·복합·누락 사례 → `prompts/{classify,extract,score}/fewshot.md`), `tests/test_fewshot.py` 9개
 - 결정: score의 "누락" 예시는 게임 ID 조회 실패(match_not_found) 케이스(need_info는 score까지 오지 않음) / score 예시의 Facts는 실제 DB 조회를 한눈에 읽히게 줄인 요약(실제 실행의 `# 조회 사실` JSON과 형식이 다름) / partial 판정은 claim_check에서 `unverifiable`로 표기

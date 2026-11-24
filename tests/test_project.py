@@ -1,9 +1,6 @@
 import json
-import shutil
-import sys
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 from triage_core import cli
@@ -16,22 +13,6 @@ from domain.chain import build_chain
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN_VARS = {"fewshot": 0, "cot": False, "rubric": "v1", "context": "full", "reminder": False}
-
-
-@pytest.fixture
-def project_dir(tmp_path, monkeypatch):
-    """The repo's config files as the current directory, in fake mode (no API calls)."""
-    root = tmp_path / "game"
-    root.mkdir()
-    for name in ("triage.yaml", "eval_spec.yaml", "models.yaml", "pricing.yaml"):
-        shutil.copy(ROOT / name, root / name)
-    shutil.copytree(ROOT / "configs", root / "configs")
-    shutil.copytree(ROOT / "data", root / "data")
-    monkeypatch.chdir(root)
-    monkeypatch.setenv("TRIAGE_FAKE_LLM", "1")
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    yield root
-    sys.path[:] = [p for p in sys.path if p != str(root.resolve())]
 
 
 def test_triage_yaml_loads_the_chain_and_domain_metrics(project_dir):

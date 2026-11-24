@@ -1,25 +1,24 @@
 # STATE
 
 ## 지금 하는 일
-- G0~G4 완료(cases 120건 + few-shot). 94 passed, ruff 통과. 다음은 G5. **사람 검수는 사용자 몫(120건 전부 label_status: unreviewed)**
+- G0~G5 완료. 124 passed, ruff 통과. Fake 모드 `triage-eval run`·`report`·`triage-serve`·Streamlit 동작 확인(실제 서버+브라우저). 다음은 사람 검수 → G6
 
 ## 다음 할 일
-- (사용자 지시: Phase 계획 승인 생략, 바로 진행. 필수 조건·SPEC 이탈·태그·live/실제 Run은 승인 필요)
-- G5: `app.py`(Streamlit, 검토 큐는 core `GET /requests`가 v0.2 제외라 대안 필요) + `triage.yaml` + `eval_spec.yaml` + `configs/runs/Run-01.yaml`
-- 마지막: Fake 모드로 `triage-eval run`·`triage-serve`·streamlit 확인
+- **사람 검수(사용자)**: `data/cases.jsonl` 120건 전부 `label_status: unreviewed`. 신고문이 정답 라벨과 맞는지 읽고 `reviewed`로 바꿔야 test Run 가능(아니면 `--allow-unreviewed`)
+- G6(실제 API 필요, 승인 후): Run-01 → `--limit 5`로 비용 측정·보고 → 승인 → 실행. Run-02~06은 채택 결과에 따라 parent를 정해 config 작성(지금은 Run-01만 있음)
+- 보고·승인 대기(SPEC 이탈): ① `selected` 컨텍스트에서 신고자 행 제외(core selector가 reporter_id를 못 받음) ② 검토 큐는 core `GET /requests`(v0.2 제외) 대신 세션 큐 ③ 신고문은 LLM `gen` 대신 템플릿 작성(v0.2 제외) ④ core API에 요청별 `models` 필드 추가(화면의 모델 토글용) ⑤ `[광고]` 마스킹 토큰 추가, 피해 인원은 신고문에 명시, 제재는 90일 내만 재범 반영 ⑥ `cot`는 core 규칙상 LLM step 전부(classify·extract·score)에 적용
 
 ## 막힌 점
-- SPEC 이탈 보고 대기: `context: selected`에서 SPEC §5.4의 "신고자 행"을 뺌(core selector가 (ctx, run_vars)만 받아 reporter_id를 모름, 규칙은 신고자 지표를 쓰지 않음). 대신 참가자 닉네임 목록(`participants`)은 유지. cot variant는 core 규칙상 classify·extract·score 전부에 적용됨
-- core `llm-triage-core`는 Phase 1~5a 완료(`../llm-triage-core`, pip -e 설치됨). 태그 `v0.1.0`은 사용자 승인 후라서 requirements.txt의 태그는 아직 없음
-- 미검증: 실제 API 동작 전부(Fake로만 검증)
-- `docs/SPEC.md`에 ruff가 코드 블록 포맷만 바꾼 미커밋 변경이 있음(내용 변경 아님). `git checkout`이 권한 거부되어 되돌리지 못함 → 사용자 결정 대기. pyproject에 `extend-exclude = ["docs"]`를 넣어 재발 방지
+- core 태그 `v0.1.0`은 사용자 승인 후라서 requirements.txt의 태그가 아직 없음(개발은 `pip install -e ../llm-triage-core`)
+- 미검증: 실제 API 동작 전부(Fake로만 검증), 정수 enum(`evidence_score`)의 API 스키마 허용 여부
+- `docs/SPEC.md`에 ruff가 코드 블록 포맷만 바꾼 미커밋 변경이 남아 있음(내용 변경 없음). `git checkout`이 권한 거부되어 못 되돌림 → 사용자 결정 대기. `extend-exclude = ["docs"]`로 재발 방지
 
 ## 실행 방법
 - python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pip` / `-m pytest` / `-m ruff`
-- DB 생성: `python db/seed.py` → `db/game.db`(gitignore) + `db/scenarios.json`(커밋). 두 번 실행 결과 동일(해시)
-- 테스트: `python -m pytest -q` (94 passed) / 린트: `python -m ruff check .` / 포맷: `python -m ruff format .` (docs 제외됨)
-- tools: `domain/tools.py`의 `registry`(DB 경로는 `GAME_DB_PATH` 환경변수로 재정의, 없으면 `db/game.db`), 모델: `domain/schemas.py`
-- 데이터: `python db/seed.py` → `python scripts/build_seeds.py` → `python scripts/build_cases.py` → `python scripts/check_cases.py` → `python scripts/build_fewshot.py`(dev 케이스로 few-shot 생성). 신고문은 LLM 대신 템플릿(`build_cases.py`)이 작성(core `gen`은 v0.2 제외), 문체(존댓말/반말·길이·오타)는 케이스별로 변주. test 실행 전에 사람이 `label_status`를 `reviewed`로 바꿔야 함(아니면 `--allow-unreviewed`)
-- 체인: `domain/chain.py`의 `build_chain(run_vars, model_overrides, *, prompts_dir)`, rubric_v2는 `python scripts/build_rubric.py`로 `domain/rubric.py`에서 생성(테스트가 파일과 일치 확인). few-shot 파일(`prompts/{classify,extract,score}/fewshot.md`)은 G4에서 dev 케이스로 생성(없어도 fewshot=0이면 읽지 않음)
-- 판정 규칙: `domain/rules.py`(`judge`, `claim_status`, `expected_tools`), `REFERENCE_DATE = 2026-11-24`(90일 창 기준)
+- 데이터: `python db/seed.py` → `build_seeds.py` → `build_cases.py` → `check_cases.py` → `build_fewshot.py` (모두 결정적, 커밋된 data·few-shot이 생성기와 어긋나면 테스트 실패). rubric_v2는 `build_rubric.py`
+- 테스트: `python -m pytest -q`(124 passed) / `-m ruff check .` / `-m ruff format .`(docs 제외)
+- 서버(Fake): PowerShell에서 `$env:TRIAGE_FAKE_LLM="1"; triage-serve --port 8000` → `$env:BACKEND_URL="http://127.0.0.1:8000"; python -m streamlit run app.py`
+- 평가(Fake): `triage-eval run configs/runs/Run-01.yaml --limit 3 --allow-unreviewed` → `triage-eval report`
+- 구조: `domain/{rules,queries,tools,schemas,chain,rubric,metrics}.py`, `webui.py`+`app.py`, `prompts/`, `data/`, `triage.yaml`, `eval_spec.yaml`, `models.yaml`, `pricing.yaml`
+- 도구 DB 경로는 `GAME_DB_PATH`로 재정의 가능. 판정 기준일 `REFERENCE_DATE=2026-11-24`
 - git: 커밋은 `git -c user.name=deviroot666 -c user.email=deviroot666@users.noreply.github.com commit`
