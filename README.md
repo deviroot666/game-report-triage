@@ -42,6 +42,7 @@ python scripts/build_fewshot.py        # dev 케이스에서 few-shot 생성
 ```
 
 - 신고문은 LLM이 아니라 템플릿 작성기가 쓴다(core의 `gen`은 v0.2). **모든 케이스가 `label_status: unreviewed`**이며, 사람이 신고문과 정답 라벨을 대조해 `reviewed`로 바꿔야 test Run을 돌릴 수 있다(`--allow-unreviewed`로만 예외).
+- **사람 검수 도구**: `python scripts/build_review_sheet.py`가 `review/cases_review.xlsx`를 만든다(신고문·정답·점수 근거·점검 포인트가 한 줄, `검수` 칸에 OK/수정필요 드롭다운). 시트를 채워 저장한 뒤 `python scripts/apply_review.py`를 돌리면 OK인 케이스만 `data/review.json`에 지문(신고문+정답의 해시)과 함께 기록되고 `cases.jsonl`의 `label_status`가 `reviewed`로 바뀐다. 신고문이나 정답이 나중에 바뀌면 그 케이스의 검수는 자동으로 무효가 된다.
 - 정답 라벨은 모델이 만들지 않는다. 같은 규칙(`domain/rules.py`)이 라벨 계산·`score_consistency` 지표·rubric_v2에 쓰인다.
 
 ## 프롬프트 캐시와 정적 prefix 길이

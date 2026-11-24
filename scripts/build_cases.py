@@ -5,6 +5,7 @@ writer stands in for it. Labels are already fixed in the seeds. Every case comes
 `label_status: unreviewed`: a person must read the texts against the labels before test runs.
 """
 
+import hashlib
 import json
 import random
 import sys
@@ -16,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 SEEDS = ROOT / "data" / "seeds.jsonl"
 CASES = ROOT / "data" / "cases.jsonl"
+REVIEW = ROOT / "data" / "review.json"  # {case_id: fingerprint} of cases a person approved
 
 # (honorific, casual) complaint sentences per category. Raw profanity never appears.
 COMPLAINTS = {
@@ -286,33 +288,53 @@ def tags_for(seed: dict) -> list[str]:
     return [sc["group"], *sc["categories"], *sc.get("other_categories", [])]
 
 
-def build(seeds_path: Path = SEEDS, cases_path: Path = CASES) -> list[dict]:
+def fingerprint(text: str, expected: dict) -> str:
+    """Identity of what a person reviewed: the report text together with its answer label."""
+    payload = json.dumps({"text": text, "expected": expected}, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def load_review(path: Path = REVIEW) -> dict[str, str]:
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build(
+    seeds_path: Path = SEEDS, cases_path: Path = CASES, review_path: Path = REVIEW
+) -> list[dict]:
+    """Write cases.jsonl. A case is `reviewed` only if review.json holds the fingerprint of its
+    current text and label, so editing a text (or a rule) silently reverts it to unreviewed."""
     seeds = [
         json.loads(line)
         for line in Path(seeds_path).read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    review = load_review(review_path)
     cases = []
     for seed in seeds:
         sc = seed["scenario"]
+        text = compose(seed)
+        approved = review.get(seed["case_id"]) == fingerprint(text, seed["expected"])
         cases.append(
             {
                 "id": seed["case_id"],
                 "scenario_id": sc["scenario_id"],
                 "split": sc["split"],
                 "tags": tags_for(seed),
-                "label_status": "unreviewed",
-                "input": {"report_text": compose(seed), "reporter_id": sc["reporter_id"]},
+                "label_status": "reviewed" if approved else "unreviewed",
+                "input": {"report_text": text, "reporter_id": sc["reporter_id"]},
                 "expected": seed["expected"],
             }
         )
     Path(cases_path).parent.mkdir(parents=True, exist_ok=True)
-    Path(cases_path).write_text(
-        "\n".join(json.dumps(c, ensure_ascii=False) for c in cases) + "\n", encoding="utf-8"
-    )
+    body = "\n".join(json.dumps(c, ensure_ascii=False) for c in cases) + "\n"
+    Path(cases_path).write_text(body, encoding="utf-8")
     return cases
 
 
 if __name__ == "__main__":
     out = build()
-    print(f"wrote {len(out)} cases (label_status: unreviewed) to {CASES}")
+    done = sum(c["label_status"] == "reviewed" for c in out)
+    print(f"wrote {len(out)} cases to {CASES}: {done} reviewed, {len(out) - done} unreviewed")

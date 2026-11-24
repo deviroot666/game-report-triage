@@ -1,5 +1,11 @@
 # HISTORY
 
+## 2026-11-24 — 사람 검수 도구 (키 없이 가능한 작업)
+- 한 일: `scripts/build_review_sheet.py`(120건을 한 표로: 신고문·정답·점수 근거·점검 포인트, 검수 드롭다운), `scripts/apply_review.py`(OK만 `data/review.json`에 기록 후 cases.jsonl 재생성), `build_cases`가 검수 지문을 읽어 `label_status`를 결정, `tests/test_review.py` 10개
+- 결정: 검수 상태는 cases.jsonl을 직접 고치지 않고 `review.json`에 (신고문+정답의 해시)로 저장 → 신고문·정답·규칙이 바뀌면 검수가 자동 무효(재검수 필요), 생성기와 커밋된 데이터의 동기화 테스트도 유지 / 시트의 지문 열은 숨김 / 수정필요는 반영하지 않고 메모와 함께 보고
+- 확인: 생성된 시트를 직접 읽다가 결함 발견·수정 — 조회 실패 케이스(닉네임·게임 ID가 DB에 없음)의 근거가 "DB로 뒷받침/일부 확인"이라고 적혀 정답(증거 1)과 어긋나 보였음 → 조회 실패 문구로 교체(테스트로 고정). `pytest -q` 134 passed, `ruff check .` 통과
+- 다음 할 일: 사용자가 120건 검수 → apply_review → (키 준비 후) measure_prefix, Run-01 --limit 5
+
 ## 2026-11-24 — README와 정적 prefix 길이 측정 (실제 API 전)
 - 한 일: `README.md`(설치·실행·평가 데이터·캐시·가격·테스트), `scripts/measure_prefix.py`(키가 있으면 `count_tokens`, 없으면 추정이라고 표시하고 chars/4)
 - 발견: 추정치로는 baseline(few-shot 0, rubric v1)의 classify 261·extract 265·lookup 488·score 378로 전부 최소 캐시 길이(512 tokens, 공식 문서) 미만 → 캐시 미적용. few-shot 3 + rubric v2에서도 extract(576)·score(1382)만 넘음. 한글 토큰 수는 chars/4보다 클 가능성이 커서 실제 측정 전에는 확정할 수 없음

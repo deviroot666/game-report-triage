@@ -17,7 +17,7 @@ def built(tmp_path_factory):
     base = tmp_path_factory.mktemp("cases")
     seed.build(base / "game.db", base / "scenarios.json")
     seeds = build_seeds.build(base / "scenarios.json", base / "seeds.jsonl")
-    cases = build_cases.build(base / "seeds.jsonl", base / "cases.jsonl")
+    cases = build_cases.build(base / "seeds.jsonl", base / "cases.jsonl", base / "no_review.json")
     return base, seeds, cases
 
 
@@ -43,14 +43,17 @@ def test_fresh_build_passes_every_check(built):
     assert check(base / "cases.jsonl", base / "seeds.jsonl", fewshot_files=[]) == []
 
 
-def test_committed_data_is_in_sync_with_the_generators(built):
+def test_committed_data_is_in_sync_with_the_generators(built, tmp_path):
     base, *_ = built
-    for name in ("seeds.jsonl", "cases.jsonl"):
-        committed = (ROOT / "data" / name).read_text(encoding="utf-8")  # newline-normalized
-        assert committed == (base / name).read_text(encoding="utf-8"), (
-            f"data/{name} is stale: run `python db/seed.py`, `python scripts/build_seeds.py`, "
-            "`python scripts/build_cases.py`"
-        )
+    hint = (
+        "run `python db/seed.py`, `python scripts/build_seeds.py`, `python scripts/build_cases.py`"
+    )
+    committed_seeds = (ROOT / "data" / "seeds.jsonl").read_text(encoding="utf-8")
+    assert committed_seeds == (base / "seeds.jsonl").read_text(encoding="utf-8"), hint
+    # cases.jsonl also carries the review status, so rebuild it with the committed review.json
+    build_cases.build(base / "seeds.jsonl", tmp_path / "cases.jsonl", build_cases.REVIEW)
+    committed = (ROOT / "data" / "cases.jsonl").read_text(encoding="utf-8")  # newline-normalized
+    assert committed == (tmp_path / "cases.jsonl").read_text(encoding="utf-8"), hint
     assert check() == []  # the committed files themselves
 
 
@@ -58,7 +61,7 @@ def test_generation_is_deterministic(built, tmp_path):
     base, *_ = built
     seed.build(tmp_path / "game.db", tmp_path / "scenarios.json")
     build_seeds.build(tmp_path / "scenarios.json", tmp_path / "seeds.jsonl")
-    build_cases.build(tmp_path / "seeds.jsonl", tmp_path / "cases.jsonl")
+    build_cases.build(tmp_path / "seeds.jsonl", tmp_path / "cases.jsonl", tmp_path / "none.json")
     assert (tmp_path / "cases.jsonl").read_bytes() == (base / "cases.jsonl").read_bytes()
 
 
