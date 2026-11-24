@@ -1,5 +1,12 @@
 # HISTORY
 
+## 2026-11-24 — G3 완료 (prompts, chain)
+- 한 일: `prompts/{classify,extract,lookup,score}/`(Task·Context·Constraints·Output format·Success criteria, user는 `# Input`), `domain/rubric.py`+`scripts/build_rubric.py`(rubric_v2를 rules.py 상수에서 생성), `domain/chain.py`(`build_chain`, `select_context`, `stop_if`), `tests/test_chain.py` 14개
+- 결정: stop_if는 모델의 answer_status만 본다(코드로 강제하지 않음: 평가 대상) / score의 user 입력에 신고자 ID와 원문 포함(보복 신고·인젝션·대상 2명 판단용) / rubric_v1은 점수·등급 범위만, v2는 §1.3·§1.4 표 전체 / `selected` 컨텍스트: 대상 행·대상 플래그·대상 채팅(±30초)·이력 집계+최근 5건, `participants`(닉네임 목록)는 유지해 "경기에 없음"이 보이게 함
+- SPEC 이탈(보고 대기): `selected`에서 신고자 행을 뺌 — core selector 시그니처가 (ctx, run_vars)라 reporter_id를 받을 수 없음. 규칙이 신고자 지표를 쓰지 않아 라벨에는 영향 없음
+- 확인: `pytest -q` 71 passed, `ruff check .` 통과. rubric_v2 파일이 규칙과 어긋나면 테스트가 실패. supplement 재실행(need_info → 보충 → ok)을 실제 체인으로 검증(core의 stale 출력 결함 수정 이후)
+- 다음 할 일: G4 (seeds → cases)
+
 ## 2026-11-24 — G2 완료 (tools, schemas)
 - 한 일: `domain/tools.py`(get_match_record·get_user_profile·get_report_history), `domain/schemas.py`(Classification·Extraction·ClaimCheck·Score), `tests/test_tools.py` 11개
 - 결정: 조회 실패는 `{"found": false}`(예외 아님), 닉네임은 정확 일치만(유사 검색 없음) / get_user_profile은 user_id·nickname·account_age_days·sanctions만 반환 / DB 파일이 없으면 FileNotFoundError(빈 DB를 만들지 않음) / get_report_history의 사용자 부재도 found=false / `GAME_DB_PATH`로 테스트 DB 주입
