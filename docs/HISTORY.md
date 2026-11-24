@@ -1,5 +1,12 @@
 # HISTORY
 
+## 2026-11-24 — CLI 백엔드 10케이스 측정 (Run-01 설정, 반복 1, 동시 3, `--allow-unreviewed`)
+- 측정: 벽시계 160초(케이스당 약 16초, 첫 케이스는 warm-up으로 단독 실행), 케이스당 호출 6번·출력 3.5k~9.8k tokens(사고 포함), 정가 환산 $0.0475($0.00475/케이스). 5시간 한도 16%→16%, 주간 4%→4%(정수 단위 측정이라 "1% 미만"까지만 말할 수 있음, 측정 사이 내 대화 사용도 섞임)
+- 외삽(추정, 상한 위주): Run-01 전체(test 96 × 반복 2 = 192체인) ≈ 정가 환산 $0.9, 한도는 10케이스가 1% 미만이므로 Run당 최대 약 19% 이하. 소요 시간은 동시성 3 기준 약 50분, 동시성 8이 선형으로 늘면 20분대(미확인). Run 6개면 순차 약 2~5시간
+- 편향 주의: `--limit 10`은 test의 앞 10건이라 전부 `clear` 그룹. 조회 실패·인젝션 등 다른 그룹의 호출 수·시간은 다를 수 있음
+- 결과(10케이스, baseline: few-shot 0·rubric v1): 분류 1.0, 추출 0.975, tool 재현율 1.0, priority within_1 1.0. 발견: **10건 전부 evidence_score를 1로 답함(정답 2)** → priority가 한 단계 낮게(P1→P2 4건, P2→P3 4건) 나옴. 모델의 priority_score는 네 부분 점수의 합과 10건 모두 일치(score_consistency 양호). baseline의 체계적 약점으로 보이며 Run-03(rubric v2)에서 개선되는지 볼 가치가 있음(10건·단일 그룹이라 결론은 아님)
+- 다음 할 일: 사람 검수 완료 후 Run-01 전체 실행 승인 → Run-02~06
+
 ## 2026-11-24 — CLI 백엔드로 game 체인을 실제 모델로 실행 확인
 - 한 일: core의 `claude-cli` 백엔드로 game 체인(classify→extract→lookup→score)을 임시 폴더에서 Run-01 설정(repeats 1, concurrency 3, 3케이스)으로 끝까지 실행. `measure_prefix`는 CLI 백엔드에서 추정이라고 표시, README에 CLI 백엔드 사용법·한계 추가
 - 결과(3케이스, 검수 전 데이터라 `--allow-unreviewed`): 분류 1.0, 추출 1.0, tool 재현율 1.0, priority within_1 1.0, flags f1 0.0, 실패 유형 priority_off_by_n 2·wrong_label 1·evidence_off_by_n 1. 평균 지연 36초/케이스, 정가 환산 $0.0144. 3케이스라 성능 결론은 낼 수 없음(배선과 형식 확인용)
