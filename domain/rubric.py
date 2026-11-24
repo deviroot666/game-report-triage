@@ -15,7 +15,7 @@ _CATEGORY_NAMES = {
     "griefing": "고의 패배·잠수·팀킬·트롤",
     "inappropriate_name": "부적절한 닉네임",
     "ad_spam": "광고·도배",
-    "other": "그 밖의 신고",
+    "other": "그 밖의 신고(운영자·타인 사칭 등)",
 }
 
 

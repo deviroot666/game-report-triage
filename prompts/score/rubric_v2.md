@@ -9,7 +9,7 @@
 | 재범 | 0~20 | 최근 90일 확정 신고·제재: 0건 0 / 1건 10 / 2건 이상 또는 제재 1건 이상 20 |
 | 영향 범위 | 0~10 | 랭크전 +5, 신고문에 적힌 피해 인원 3명 이상 +5 |
 
-심각도 기준 유형: cheat=핵·에임봇 등 비인가 프로그램, threat=위협·협박·개인정보 노출, bug_abuse=버그·맵 오류 악용, cash_trade=현금거래·계정 거래, abusive_chat=욕설·비하·혐오 채팅, griefing=고의 패배·잠수·팀킬·트롤, inappropriate_name=부적절한 닉네임, ad_spam=광고·도배, other=그 밖의 신고
+심각도 기준 유형: cheat=핵·에임봇 등 비인가 프로그램, threat=위협·협박·개인정보 노출, bug_abuse=버그·맵 오류 악용, cash_trade=현금거래·계정 거래, abusive_chat=욕설·비하·혐오 채팅, griefing=고의 패배·잠수·팀킬·트롤, inappropriate_name=부적절한 닉네임, ad_spam=광고·도배, other=그 밖의 신고(운영자·타인 사칭 등)
 
 ## 등급
 

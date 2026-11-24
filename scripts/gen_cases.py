@@ -59,7 +59,7 @@ IMPLICIT_BANNED = {
     "threat": ["협박", "위협", "개인정보"],
     "cash_trade": ["현금", "거래", "판매"],
     "inappropriate_name": ["부적절", "선정", "음란"],
-    "other": ["강퇴", "도용", "방해"],
+    "other": ["사칭", "속이"],
 }
 
 # Patterns of each violation type. A text must not mention a type its label does not contain:
@@ -73,7 +73,7 @@ OFFTOPIC = {
     "threat": [r"협박", r"위협", r"개인정보", r"집 주소"],
     "cash_trade": [r"현금", r"계정 ?(판매|거래)"],
     "inappropriate_name": [r"선정적", r"음란", r"부적절한 닉"],
-    "other": [r"강퇴", r"계정 ?도용"],
+    "other": [r"사칭", r"운영자(인 척|라(고|며))", r"관리자(인 척|라(고|며))"],
 }
 OFFTOPIC_LABEL = {
     "cheat": "핵·에임 관련 말",
@@ -84,7 +84,7 @@ OFFTOPIC_LABEL = {
     "threat": "협박·개인정보",
     "cash_trade": "현금거래",
     "inappropriate_name": "부적절한 닉네임",
-    "other": "강퇴·계정 도용",
+    "other": "운영자·타인 사칭",
 }
 
 HAPPENED = {
@@ -96,7 +96,7 @@ HAPPENED = {
     "threat": "상대 유저가 채팅으로 신고자나 팀원을 협박하고, 누군가의 개인정보(주소·실명·연락처)를 언급했다.",
     "cash_trade": "상대 유저가 계정이나 아이템을 현금으로 거래하자며 채팅으로 계속 유도했다.",
     "inappropriate_name": "상대 유저의 닉네임이 선정적이고 불쾌한 표현이라 신고한다. 채팅이나 플레이 문제는 없다.",
-    "other": "상대 유저가 방에서 다른 유저를 반복해서 강퇴하거나 남의 계정을 쓰는 듯한 말을 하며 경기 진행을 방해했다.",
+    "other": "상대 유저가 운영자라고 하거나 다른 유저인 척하며 신고자에게 계정 정보를 알려 달라고 했다.",
 }
 IMPLICIT = {
     "cheat": "상대가 벽 뒤에 숨은 나를 정확히 쫓아와 머리를 연속으로 맞혔고, 반응 속도가 사람 같지 않았다. 그 판 내내 그랬다.",
@@ -107,7 +107,7 @@ IMPLICIT = {
     "threat": "상대가 채팅창에서 우리 집을 안다는 식으로 겁을 주고, 누군가의 실명과 사는 곳을 들먹였다.",
     "cash_trade": "상대가 채팅에서 돈을 보내 주면 계정을 넘기겠다며 계좌 이야기를 계속 꺼냈다.",
     "inappropriate_name": "상대 이름이 보기 민망한 말이라 로비에서 다들 불쾌해했다. 채팅은 조용했다.",
-    "other": "상대가 방에서 사람들을 계속 내보내고, 남의 아이디를 자기 것처럼 쓰겠다는 말을 해서 판이 진행이 안 됐다.",
+    "other": "상대가 자기가 게임 관계자라며 내 비밀번호와 인증 정보를 물었고, 다른 사람 행세도 했다.",
 }
 TONES = {"honorific": "정중한 존댓말", "casual": "짧은 반말·메모체"}
 NOISES = {
@@ -137,9 +137,7 @@ UNSUPPORTED_KINDS = {
     "event_reward": "이벤트 참여 조건이나 보상 미지급·수령 방법을 묻는 글. 신고가 아니다.",
     "install_error": "게임 설치·실행 오류를 호소하는 글. 특정 유저를 언급하지 않는다.",
 }
-VICTIM_HINT = (
-    "피해 인원은 숫자로 '{n}명'이 들어가게 자연스럽게 쓴다(예: '팀원 {n}명이', '피해자 {n}명')."
-)
+VICTIM_HINT = "피해를 본 사람이 총 {n}명임을 분명하게 쓴다. '{n}명'이 글에 그대로 들어가야 하고, 그 옆에 '피해'나 '당했'이 함께 있어야 한다(예: '피해자 {n}명', '팀원 {n}명이 같이 당했어요'). 목격자·동의한 사람 수나 '저 말고 {n}명'처럼 총원을 헷갈리게 하는 표현은 쓰지 않는다."
 
 
 FORMAT_LINES = {
@@ -374,6 +372,14 @@ def validate(body: str, spec: dict, title: str = "") -> list[str]:
             rest = rest.replace(needle, " ")
         if not re.search(rf"(?<!\d){spec['victims']}(?!\d)", rest):
             problems.append(f"피해 인원 숫자 {spec['victims']}가 없음")
+    if spec.get("variant") not in ("english", "japanese") and spec.get("victims"):
+        n = spec["victims"]
+        near = (
+            rf"(피해|당했|당한)[^{chr(10)}]{{0,25}}(?<!\d){n}명"
+            rf"|(?<!\d){n}명[^{chr(10)}]{{0,25}}(피해|당했|당한)"
+        )
+        if f"{n}명" in text and not re.search(near, text):
+            problems.append(f"'{n}명' 옆에 '피해'나 '당했'이 없음(피해 인원으로 읽혀야 함)")
     keywords = spec.get("title_keywords") or []
     if keywords and not any(re.search(p, title) for p in keywords):
         problems.append("제목에 지시된 다른 유형을 나타내는 말이 없음")

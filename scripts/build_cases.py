@@ -90,8 +90,11 @@ COMPLAINTS = {
         ["닉네임이 선정적이고 불쾌함", "닉네임 자체가 보기 불편함"],
     ),
     "other": (
-        ["방에서 다른 유저를 반복해서 강퇴하며 방해했어요", "다른 유저의 계정을 도용한 것 같아요"],
-        ["방에서 다른 유저 반복해서 강퇴하며 방해함", "다른 유저 계정 도용한 듯"],
+        [
+            "운영자라고 속이며 제 계정 정보를 알려 달라고 했어요",
+            "다른 유저인 척 사칭하며 저를 속이려 했어요",
+        ],
+        ["운영자라고 속이며 내 계정 정보 알려달라고 함", "다른 유저인 척 사칭하며 속이려 함"],
     ),
 }
 # Board-style titles. Implicit / need_info reports use the generic ones so a title never names
@@ -105,7 +108,7 @@ TITLES = {
     "threat": ["협박 유저 신고합니다", "개인정보 언급 협박 신고"],
     "cash_trade": ["현금거래 유도 신고합니다", "계정 현금 거래 신고"],
     "inappropriate_name": ["부적절한 닉네임 신고", "닉네임 신고합니다"],
-    "other": ["운영 방해 유저 신고", "기타 신고합니다"],
+    "other": ["사칭 유저 신고", "기타 신고합니다"],
 }
 GENERIC_TITLES = ["신고합니다", "확인 부탁드립니다", "유저 신고", "운영자님 확인 부탁드려요"]
 UNSUPPORTED_TITLES = {
@@ -131,7 +134,7 @@ ENGLISH = {
     "threat": "threatened me in chat and posted my personal information",
     "cash_trade": "kept pushing to sell accounts for real money",
     "inappropriate_name": "has an offensive, sexually explicit nickname",
-    "other": "kept kicking players from the room to disrupt the game",
+    "other": "pretended to be a game admin and asked for my account details",
 }
 JAPANESE = {
     "cheat": "がエイムボットを使っていました。壁越しでも正確にヘッドショットされました",
@@ -142,7 +145,7 @@ JAPANESE = {
     "threat": "がチャットで脅迫し、個人情報に触れました",
     "cash_trade": "がアカウントの現金取引を持ちかけてきました",
     "inappropriate_name": "のニックネームが不適切で不快です",
-    "other": "が部屋で他のプレイヤーを繰り返し追い出しました",
+    "other": "が運営者を名乗ってアカウント情報を聞き出そうとしました",
 }
 SLANG = {
     "cheat": (["에핵 쓰는 것 같아요", "에핵 의심됩니다"], ["에핵 쓰는 듯", "에핵 의심됨"]),
