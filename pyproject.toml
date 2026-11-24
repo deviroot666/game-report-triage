@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["live: calls the real Claude API (run manually)"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["docs"]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
