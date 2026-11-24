@@ -1,11 +1,10 @@
 # STATE
 
 ## 지금 하는 일
-- G0·G1 완료(골격, 더미 DB, scenarios.json, rules.py). 46 passed, ruff 통과. 다음은 G2
+- G0·G1·G2 완료(골격, 더미 DB, rules, tools, schemas). 57 passed, ruff 통과. 다음은 G3
 
 ## 다음 할 일
 - (사용자 지시: Phase 계획 승인 생략, 바로 진행. 필수 조건·SPEC 이탈·태그·live/실제 Run은 승인 필요)
-- G2: `domain/tools.py`(get_match_record·get_user_profile·get_report_history, `domain/queries.py` 래핑) + `domain/schemas.py` + tool 단위 테스트
 - G3: `prompts/<step>/` + `domain/chain.py`(`build_chain(run_vars, model_overrides)`) + Fake 체인 테스트(unsupported 중단, need_info 중단, 정상 4 Step)
 - G4: `scripts/build_seeds.py`(scenarios.json → seeds.jsonl, 정답은 rules.py로 계산) → cases.jsonl(120건). core `triage-eval gen`은 v0.2 제외라 템플릿/수작업 대체 필요. **사람 검수는 사용자 몫**
 - G5: `app.py`(Streamlit, 검토 큐는 core `GET /requests`가 v0.2 제외라 대안 필요) + `triage.yaml` + `eval_spec.yaml` + `configs/runs/Run-01.yaml`
@@ -19,6 +18,7 @@
 ## 실행 방법
 - python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pip` / `-m pytest` / `-m ruff`
 - DB 생성: `python db/seed.py` → `db/game.db`(gitignore) + `db/scenarios.json`(커밋). 두 번 실행 결과 동일(해시)
-- 테스트: `python -m pytest -q` (46 passed) / 린트: `python -m ruff check .` / 포맷: `python -m ruff format .` (docs 제외됨)
+- 테스트: `python -m pytest -q` (57 passed) / 린트: `python -m ruff check .` / 포맷: `python -m ruff format .` (docs 제외됨)
+- tools: `domain/tools.py`의 `registry`(DB 경로는 `GAME_DB_PATH` 환경변수로 재정의, 없으면 `db/game.db`), 모델: `domain/schemas.py`
 - 판정 규칙: `domain/rules.py`(`judge`, `claim_status`, `expected_tools`), `REFERENCE_DATE = 2026-11-24`(90일 창 기준)
 - git: 커밋은 `git -c user.name=deviroot666 -c user.email=deviroot666@users.noreply.github.com commit`
