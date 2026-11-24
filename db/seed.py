@@ -152,6 +152,12 @@ UNSUPPORTED_KINDS = [
     "payment_inquiry",
     "suggestion",
     "chitchat",
+    # real CS-center inquiry kinds (cs.nexon.com, gamecode=118): account/security, guardian
+    # consent, event rewards, install/run. They are never reports, so the label is unsupported.
+    "account_security",
+    "guardian_consent",
+    "event_reward",
+    "install_error",
 ]
 NEED_INFO_VARIANTS = ["descriptive", "pronoun", "partial_hint", "plain"]  # how the id is missing
 # (category, level, mode, victims, recid, total) -> every total is a multiple of 5 so that each

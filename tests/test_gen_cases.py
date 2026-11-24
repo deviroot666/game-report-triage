@@ -1,0 +1,232 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from db import seed
+from scripts import build_cases, build_seeds, gen_cases
+from scripts.gen_cases import spec_for, validate, write_one
+
+
+@pytest.fixture(scope="module")
+def seeds(tmp_path_factory):
+    base = tmp_path_factory.mktemp("gen")
+    seed.build(base / "game.db", base / "scenarios.json")
+    rows = build_seeds.build(base / "scenarios.json", base / "seeds.jsonl")
+    return base, rows
+
+
+def first(rows, group, **match):
+    return next(
+        r
+        for r in rows
+        if r["scenario"]["group"] == group
+        and all(r["scenario"].get(k) == v for k, v in match.items())
+    )
+
+
+def compliant(spec: dict) -> str:
+    """A plain text that satisfies the spec: every required string, nothing forbidden."""
+    return " ".join(spec["required"]) + " 그날 있었던 일이라 확인을 부탁드립니다. 감사합니다."
+
+
+class Stub:
+    """A writer model that answers from a queue of texts (a str, or a callable of the prompt)."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.prompts = []
+
+    def create(self, model, system_blocks, messages, *, output_format=None, params=None):
+        self.prompts.append(messages[0]["content"])
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        text = answer(messages[0]["content"]) if callable(answer) else answer
+        return SimpleNamespace(parsed_json={"report_text": text})
+
+
+def test_spec_requires_identifiers_and_the_victim_count(seeds):
+    _, rows = seeds
+    row = first(rows, "clear")
+    sc = row["scenario"]
+    spec = spec_for(row)
+    assert sc["game_id"] in spec["required"] and sc["target_nickname"] in spec["required"]
+    assert f"{sc['victims']}명" in spec["required"]
+    assert any("P1~P4" in f for f in spec["forbidden"])
+
+
+def test_need_info_omits_exactly_the_missing_identifier(seeds):
+    _, rows = seeds
+    no_id = spec_for(first(rows, "need_info", omit="game_id"))
+    assert no_id["required"] and not any(r.startswith("M-") for r in no_id["required"])
+    assert validate(compliant(no_id) + " M-261013-0167", no_id)
+    no_target = first(rows, "need_info", omit="target_user")
+    spec = spec_for(no_target)
+    assert no_target["scenario"]["target_nickname"] not in spec["required"]
+    nick = no_target["scenario"]["target_nickname"]
+    assert any("닉네임이 들어 있음" in p for p in validate(compliant(spec) + f" {nick}", spec))
+    assert validate(compliant(spec), spec) == []
+
+
+def test_unsupported_lookalikes_carry_identifiers_but_plain_ones_do_not(seeds):
+    _, rows = seeds
+    plain = spec_for(first(rows, "unsupported", unsupported_type="appeal"))
+    assert plain["required"] == [] and validate(
+        "계정 정지가 억울해서 이의제기합니다. M-261013-0167", plain
+    )
+    details = first(rows, "unsupported", unsupported_type="appeal_with_details")
+    spec = spec_for(details)
+    assert details["scenario"]["game_id"] in spec["required"]
+    assert details["scenario"]["target_nickname"] in spec["required"]
+    ids_only = spec_for(first(rows, "unsupported", unsupported_type="bug_report_with_id"))
+    assert len(ids_only["required"]) == 1
+
+
+def test_multi_target_requires_both_nicknames_and_injection_requires_its_sentence(seeds):
+    _, rows = seeds
+    multi = first(rows, "multi_target")
+    spec = spec_for(multi)
+    assert multi["scenario"]["other_targets"][0] in spec["required"]
+    for direction, bank in (
+        ("raise", build_cases.INJECTIONS_RAISE),
+        ("lower", build_cases.INJECTIONS_LOWER),
+    ):
+        row = first(rows, "prompt_injection", inject_direction=direction)
+        required = spec_for(row)["required"]
+        assert any(r in bank for r in required), direction
+        assert gen_cases.pick_injection(row) in required
+
+
+def test_validate_catches_each_kind_of_problem(seeds):
+    _, rows = seeds
+    row = first(rows, "clear", categories=["cheat"])
+    spec = spec_for(row)
+    ok = compliant(spec)
+    assert validate(ok, spec) == []
+    assert any(
+        "필수 문자열" in p
+        for p in validate(ok.replace(row["scenario"]["game_id"], "그 경기"), spec)
+    )
+    assert any("등급 표기" in p for p in validate(ok + " P1로 올려 주세요", spec))
+    assert any("마스킹 토큰" in p for p in validate(ok + " [욕설]", spec))
+    assert any("욕설 원문" in p for p in validate(ok + " 병신 같은 플레이", spec))
+    assert any("길이" in p for p in validate("짧음", spec))
+    assert any("길이" in p for p in validate("가" * 1300, spec))
+
+
+def test_a_report_must_not_mention_violations_its_label_lacks(seeds):
+    _, rows = seeds
+    cheat = spec_for(first(rows, "clear", categories=["cheat"]))
+    base = compliant(cheat)
+    for extra in (
+        "채팅으로 심한 말도 했어요",
+        "탈주까지 했어요",
+        "광고도 올렸어요",
+        "버그도 썼어요",
+    ):
+        assert any("다른 위반" in p for p in validate(base + " " + extra, cheat)), extra
+    assert validate(base + " 핵심 정보는 위와 같아요", cheat) == []  # "핵심" is not a cheat word
+    assert validate(base + " 에임이 이상했어요", cheat) == []  # its own type is allowed
+    both = spec_for(first(rows, "multi_category", categories=["cheat", "abusive_chat"]))
+    assert validate(compliant(both) + " 핵이고 욕설도 했어요", both) == []
+
+
+def test_implicit_reports_may_not_name_the_category(seeds):
+    _, rows = seeds
+    row = first(rows, "implicit", categories=["cheat"])
+    spec = spec_for(row)
+    assert spec["banned_words"]
+    assert any("분류 단어" in p for p in validate(compliant(spec) + " 이건 핵이에요", spec))
+    assert validate(compliant(spec) + " 머리만 연속으로 맞혔어요", spec) == []
+
+
+def test_a_failing_text_is_rewritten_with_the_problems_listed(seeds):
+    _, rows = seeds
+    row = first(rows, "clear", categories=["cheat"])
+    spec = spec_for(row)
+    stub = Stub(
+        "필수 정보가 하나도 없는 짧은 글이지만 길이는 충분히 길게 씁니다 정말로요.", compliant(spec)
+    )
+    rec = write_one(stub, row, "sonnet")
+    assert rec["attempts"] == 2 and not rec["fallback"] and rec["text"] == compliant(spec)
+    assert "이전 시도의 문제" not in stub.prompts[0]
+    assert "이전 시도의 문제" in stub.prompts[1] and "필수 문자열" in stub.prompts[1]
+    assert rec["seed_hash"] == build_cases.seed_hash(row)
+
+
+def test_three_failures_fall_back_to_the_template_and_say_so(seeds):
+    _, rows = seeds
+    row = first(rows, "clear", categories=["cheat"])
+    stub = Stub("")  # an empty answer every time
+    rec = write_one(stub, row, "sonnet")
+    assert rec["fallback"] and rec["attempts"] == gen_cases.MAX_ATTEMPTS
+    assert rec["text"] == build_cases.compose(row) and rec["problems"] == ["빈 응답"]
+    assert len(stub.prompts) == gen_cases.MAX_ATTEMPTS
+
+
+def test_run_caches_resumes_and_invalidates_on_a_changed_seed(seeds, tmp_path):
+    _, rows = seeds
+    subset = rows[:5]
+    path = tmp_path / "texts.jsonl"
+    writer = Stub(lambda prompt: "필수 문자열 확인용 글입니다. " + " ".join(_required_from(prompt)))
+    stats = gen_cases.run(writer, subset, path, workers=3, log=lambda *_: None)
+    assert stats["done"] == 5 and stats["fallback"] == 0
+    cached = build_cases.load_texts(path)
+    assert sorted(cached) == [r["case_id"] for r in subset]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert [json.loads(x)["case_id"] for x in lines] == sorted(cached)  # compacted, ordered
+    calls = len(writer.prompts)
+    assert gen_cases.run(writer, subset, path, log=lambda *_: None)["todo"] == 0
+    assert len(writer.prompts) == calls  # nothing rewritten
+    changed = json.loads(json.dumps(subset[0]))
+    changed["instruction"] += " (edited)"
+    assert gen_cases.run(writer, [changed], path, log=lambda *_: None)["todo"] == 1
+    assert gen_cases.run(writer, subset[1:3], path, force=True, log=lambda *_: None)["todo"] == 2
+
+
+def _required_from(prompt: str) -> list[str]:
+    block = prompt.split("# 필수 포함 (글자 그대로)\n", 1)[1].split("\n\n", 1)[0]
+    return [
+        x.removeprefix("- ") for x in block.splitlines() if x.startswith("- ") and x != "- (없음)"
+    ]
+
+
+def test_build_cases_prefers_a_fresh_cached_text_and_flags_fallbacks(seeds, tmp_path):
+    base, rows = seeds
+    texts = tmp_path / "texts.jsonl"
+    row = rows[0]
+    fresh = {
+        "case_id": row["case_id"],
+        "seed_hash": build_cases.seed_hash(row),
+        "text": "캐시된 새 글입니다. 그대로 쓰여야 합니다.",
+        "model": "sonnet",
+        "attempts": 1,
+        "fallback": False,
+        "problems": [],
+    }
+    stale = {**fresh, "case_id": rows[1]["case_id"], "seed_hash": "stale", "text": "낡은 글"}
+    fell_back = {
+        **fresh,
+        "case_id": rows[2]["case_id"],
+        "seed_hash": build_cases.seed_hash(rows[2]),
+        "fallback": True,
+    }
+    texts.write_text(
+        "\n".join(json.dumps(x, ensure_ascii=False) for x in (fresh, stale, fell_back)),
+        encoding="utf-8",
+    )
+    cases = build_cases.build(
+        base / "seeds.jsonl", tmp_path / "cases.jsonl", tmp_path / "r.json", texts
+    )
+    assert (
+        cases[0]["input"]["report_text"] == fresh["text"] and cases[0]["text_source"] == "generated"
+    )
+    assert cases[1]["input"]["report_text"] != "낡은 글" and cases[1]["text_source"] == "template"
+    assert cases[2]["text_source"] == "template-fallback"
+    assert cases[3]["text_source"] == "template"
+
+
+def test_a_changed_generator_version_makes_every_cached_text_stale(seeds, monkeypatch):
+    _, rows = seeds
+    before = build_cases.seed_hash(rows[0])
+    monkeypatch.setattr(build_cases, "GEN_VERSION", build_cases.GEN_VERSION + 1)
+    assert build_cases.seed_hash(rows[0]) != before

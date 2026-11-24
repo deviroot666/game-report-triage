@@ -60,6 +60,10 @@ UNSUPPORTED_KO = {
     "payment_inquiry": "결제 문의",
     "suggestion": "건의",
     "chitchat": "잡담",
+    "account_security": "계정·보안 문의",
+    "guardian_consent": "보호자 동의 문의",
+    "event_reward": "이벤트 보상 문의",
+    "install_error": "설치·실행 오류",
 }
 FLAG_KO = {
     "target_not_found": "대상 닉네임이 DB에 없음",
