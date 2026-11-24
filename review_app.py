@@ -115,8 +115,7 @@ def main() -> None:
         )
     with right:
         st.markdown("**정답**")
-        st.markdown("
-".join(f"- **{k}**: {v}" for k, v in _answer_rows(case)))
+        st.markdown(chr(10).join(f"- **{k}**: {v}" for k, v in _answer_rows(case)))
         st.markdown("**정답 근거**")
         st.text(explain(seed))
         pre = summary_for(case, precheck.get(case["id"]))
