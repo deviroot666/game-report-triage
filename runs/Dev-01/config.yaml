@@ -1,0 +1,44 @@
+run_id: Dev-01
+parent: Dev-00
+changed: fewshot
+description: few-shot 0 → 1 (정상 예시 1건)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: split
+  context: full
+  cot: false
+  fewshot: 1
+  reminder: false
+  rubric: v1
+  structured_mode: native
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1
+changed_actual:
+- prompt_variant.fewshot
+warnings: []
+date: '2026-11-24T06:23:53+00:00'
+core_version: 0.1.0.dev0
+git_commit: a167de024abf05ceb6600db19aacf25f9346913d
+prompt_hashes:
+  classify: a191aa8bf350
+  extract: 02361d145543
+  lookup: bc5fb7b93c8c
+  score: 8a1f377fec09
+dataset_hash: ee66b85fec35f8d6defc15583a4e91dbb7dde8f556213c66a7074a462088692c
+limit: null
+allow_multi: false
+llm_backend: claude-cli
