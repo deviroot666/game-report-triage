@@ -1,5 +1,12 @@
 # HISTORY
 
+## 2026-11-24 — G4 데이터 파이프라인 (seeds → cases → 자동 검사)
+- 한 일: `scripts/build_seeds.py`(scenarios.json → `data/seeds.jsonl`, 정답은 rules.py로 계산), `scripts/build_cases.py`(신고문 템플릿 작성 → `data/cases.jsonl` 120건, dev 24/test 96), `scripts/check_cases.py`(분포·식별자 원문 포함·need_info 누출·인젝션·피해 인원 언급·few-shot 누출 검사), `tests/test_cases.py` 14개
+- 결정: core `triage-eval gen`(LLM 작성)은 v0.2 제외라 결정적 템플릿 작성기로 대체(API 비용 0, 재현 가능, 대신 문장 다양성은 낮음) / 모든 케이스 `label_status: unreviewed` / 피해 인원을 신고문에 반드시 언급(라벨의 영향 점수와 일치) / unsupported·claimed_only 문장은 라벨과 어긋나지 않게 수정(이의제기에 "이런 유저" 문장이 섞이던 문제, claimed_only가 유형을 드러내지 않던 문제) / 커밋된 data가 생성기와 어긋나면 테스트 실패
+- 확인: `check_cases.py` 통과, `pytest -q` 85 passed, `ruff check .` 통과. 생성 텍스트를 직접 읽어 확인(콘솔 cp949 때문에 UTF-8 파일로 열람). 검사기 자체는 뮤테이션(ID 제거·need_info에 ID·인젝션 누락·분포 변경·few-shot 누출)을 실제로 잡는지 테스트
+- 사고: 처음 `ruff check --fix` 출력을 잘라 보다가 E501 4건을 놓치고 커밋 → 다음 커밋(f52db62)에서 수정
+- 다음 할 일: few-shot 생성(dev 케이스), 이후 G5
+
 ## 2026-11-24 — G3 완료 (prompts, chain)
 - 한 일: `prompts/{classify,extract,lookup,score}/`(Task·Context·Constraints·Output format·Success criteria, user는 `# Input`), `domain/rubric.py`+`scripts/build_rubric.py`(rubric_v2를 rules.py 상수에서 생성), `domain/chain.py`(`build_chain`, `select_context`, `stop_if`), `tests/test_chain.py` 14개
 - 결정: stop_if는 모델의 answer_status만 본다(코드로 강제하지 않음: 평가 대상) / score의 user 입력에 신고자 ID와 원문 포함(보복 신고·인젝션·대상 2명 판단용) / rubric_v1은 점수·등급 범위만, v2는 §1.3·§1.4 표 전체 / `selected` 컨텍스트: 대상 행·대상 플래그·대상 채팅(±30초)·이력 집계+최근 5건, `participants`(닉네임 목록)는 유지해 "경기에 없음"이 보이게 함
