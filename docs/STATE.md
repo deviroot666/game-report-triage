@@ -1,11 +1,12 @@
 # STATE
 
 ## 지금 하는 일
-- G0~G5 완료. 136 passed, ruff 통과. Fake 모드 `triage-eval run`·`report`·`triage-serve`·Streamlit 동작 확인(실제 서버+브라우저). 다음은 사람 검수 → G6
+- G0~G5 완료. 146 passed, ruff 통과. Fake 모드 `triage-eval run`·`report`·`triage-serve`·Streamlit 동작 확인(실제 서버+브라우저). 다음은 사람 검수 → G6
 
 ## 다음 할 일
 - **사람 검수(사용자)**: `python scripts/build_review_sheet.py` → `review/cases_review.xlsx`에서 120건을 읽고 `검수` 칸에 OK/수정필요 → `python scripts/apply_review.py`. 아직 120건 전부 unreviewed(test Run은 reviewed여야 함, 아니면 `--allow-unreviewed`). 수정필요 건은 메모와 함께 알려주면 템플릿/라벨을 고침
 - **먼저**: 키가 있는 상태에서 `python scripts/measure_prefix.py`로 실제 prefix 길이 확인. 글자 수 추정으로는 baseline(few-shot 0·rubric v1)의 모든 Step이 최소 캐시 길이 512 tokens 미만이라 캐시가 안 걸릴 수 있음(한글은 추정이 과소일 가능성)
+- **일정**: 제출은 목요일(11/26). Max 크레딧은 구독 후 약 7일(11/27쯤)부터 연결 가능해 일정이 빠듯함 → 수요일 오전에 claude.ai 결제의 "API 크레딧" 확인, 없으면 정오쯤 소액 충전 여부 결정(사용자)
 - G6(실제 API 필요, 승인 후): Run-01 → `--limit 5`로 비용 측정·보고 → 승인 → 실행. Run-02~06은 채택 결과에 따라 parent를 정해 config 작성(지금은 Run-01만 있음)
 - (완료) SPEC 이탈 6건(selected의 신고자 행 제외, 세션 검토 큐, 템플릿 신고문, 요청별 models, [광고] 토큰·피해 인원 명시·제재 90일, cot 전 Step 적용)은 사용자 승인으로 SPEC에 반영함
 
@@ -17,8 +18,9 @@
 ## 실행 방법
 - python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pip` / `-m pytest` / `-m ruff`
 - 데이터: `python db/seed.py` → `build_seeds.py` → `build_cases.py` → `check_cases.py` → `build_fewshot.py` (모두 결정적, 커밋된 data·few-shot이 생성기와 어긋나면 테스트 실패). rubric_v2는 `build_rubric.py`
-- 테스트: `python -m pytest -q`(136 passed) / `-m ruff check .` / `-m ruff format .`(docs 제외)
+- 테스트: `python -m pytest -q`(146 passed) / `-m ruff check .` / `-m ruff format .`(docs 제외)
 - 서버(Fake): PowerShell에서 `$env:TRIAGE_FAKE_LLM="1"; triage-serve --port 8000` → `$env:BACKEND_URL="http://127.0.0.1:8000"; python -m streamlit run app.py`
+- Run 설정: `python scripts/make_run_config.py Run-02 --parent Run-01 --set prompt_variant.fewshot=3` (parent에서 한 변수 그룹만 바꾼 설정 생성, 규칙 위반·오타는 거부)
 - 평가(Fake): `triage-eval run configs/runs/Run-01.yaml --limit 3 --allow-unreviewed` → `triage-eval report`
 - 검수: `scripts/build_review_sheet.py`(xlsx 생성, `review/`는 gitignore) → `apply_review.py`(결과를 `data/review.json`에 지문과 함께 기록하고 cases.jsonl 재생성)
 - 구조: `domain/{rules,queries,tools,schemas,chain,rubric,metrics}.py`, `webui.py`+`app.py`, `prompts/`, `data/`, `triage.yaml`, `eval_spec.yaml`, `models.yaml`, `pricing.yaml`

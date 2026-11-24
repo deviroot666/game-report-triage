@@ -1,5 +1,12 @@
 # HISTORY
 
+## 2026-11-24 — Run 설정 생성 도구 (키 없이 가능한 작업)
+- 한 일: `scripts/make_run_config.py`(parent 설정에서 `--set path=value`로 한 변수 그룹만 바꾼 `configs/runs/Run-XX.yaml` 생성), `tests/test_make_run_config.py` 10개, README 사용법
+- 결정: core의 `change_groups`/`check_one_variable`로 검사해 `triage-eval run`과 같은 기준 적용 / parent에 없는 경로(오타)·변화 없음·2그룹 이상은 거부(`--allow-multi`로만 예외) / `models.*`로 전 Step 모델 변경(한 그룹) / `changed`는 prompt_variant면 키 이름(fewshot), 그 외는 그룹명 / 기존 파일은 `--force` 없이는 덮어쓰지 않음
+- 배경: 제출 마감이 목요일(11/26)인데 Max API 크레딧은 약 11/27부터 연결 가능 → Run이 끝난 직후 바로 다음 Run을 만들 수 있게 준비
+- 확인: `pytest -q` 146 passed, `ruff check .` 통과. 실제 Run 설정은 만들지 않음(parent는 Run-01 결과로 정해짐)
+- 다음 할 일: 사람 검수(사용자) → 크레딧/충전 결정 → live 테스트 → Run-01 --limit 5
+
 ## 2026-11-24 — 화면을 실제 브라우저로 조작해 검증하고 결함 2개 수정
 - 한 일: Fake 모드 서비스(백엔드+Streamlit)를 띄워 오른쪽 브라우저 창에서 직접 조작: 빈 신고 경고, Step별 모델 토글(trace에서 score만 sonnet 확인), 접수 화면 게임 ID가 백엔드 `original_input`까지 전달됨(서버 상태 조회로 확인), 검토 큐·새로고침, 백엔드 다운 시 오류 표시
 - 발견·수정: ① 새 분석이 실패하면 이전 신고의 결과가 에러 아래에 그대로 남아 방금 제출한 신고의 결과처럼 보임 → 실패 시 현재 결과를 비움(큐에는 남음) ② `rationale`이 비면 빈 파란 상자가 렌더됨 → 비어 있으면 그리지 않음. 테스트 2개 추가, 수정을 되돌리면 각각 실패하는 것을 확인
