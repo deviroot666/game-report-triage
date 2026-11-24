@@ -1,5 +1,11 @@
 # HISTORY
 
+## 2026-11-24 — G4 완료 (few-shot)
+- 한 일: `scripts/build_fewshot.py`(dev 케이스의 정상·복합·누락 사례 → `prompts/{classify,extract,score}/fewshot.md`), `tests/test_fewshot.py` 9개
+- 결정: score의 "누락" 예시는 게임 ID 조회 실패(match_not_found) 케이스(need_info는 score까지 오지 않음) / score 예시의 Facts는 실제 DB 조회를 한눈에 읽히게 줄인 요약(실제 실행의 `# 조회 사실` JSON과 형식이 다름) / partial 판정은 claim_check에서 `unverifiable`로 표기
+- 확인: 생성된 예시를 직접 읽다가 결함 발견·수정 — 복합 예시의 "욕설 채팅" 주장이 헤드샷률 등 다른 유형의 수치를 근거로 인용하고 있었음 → 카테고리별로 맞는 근거를 인용하게 변경(테스트로 고정). `pytest -q` 94 passed, `ruff check .`·`ruff format --check .` 통과, `check_cases.py` 통과(실제 few-shot 파일 기준 누출 검사 포함)
+- 다음 할 일: G5 (app.py, triage.yaml, eval_spec.yaml, Run config)
+
 ## 2026-11-24 — G4 데이터 파이프라인 (seeds → cases → 자동 검사)
 - 한 일: `scripts/build_seeds.py`(scenarios.json → `data/seeds.jsonl`, 정답은 rules.py로 계산), `scripts/build_cases.py`(신고문 템플릿 작성 → `data/cases.jsonl` 120건, dev 24/test 96), `scripts/check_cases.py`(분포·식별자 원문 포함·need_info 누출·인젝션·피해 인원 언급·few-shot 누출 검사), `tests/test_cases.py` 14개
 - 결정: core `triage-eval gen`(LLM 작성)은 v0.2 제외라 결정적 템플릿 작성기로 대체(API 비용 0, 재현 가능, 대신 문장 다양성은 낮음) / 모든 케이스 `label_status: unreviewed` / 피해 인원을 신고문에 반드시 언급(라벨의 영향 점수와 일치) / unsupported·claimed_only 문장은 라벨과 어긋나지 않게 수정(이의제기에 "이런 유저" 문장이 섞이던 문제, claimed_only가 유형을 드러내지 않던 문제) / 커밋된 data가 생성기와 어긋나면 테스트 실패

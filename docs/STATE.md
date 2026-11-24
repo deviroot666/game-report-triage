@@ -1,11 +1,10 @@
 # STATE
 
 ## 지금 하는 일
-- G0~G3 완료, G4 데이터 파이프라인 완료(seeds → cases 120건, 자동 검사 통과). 85 passed, ruff 통과. 남은 G4: few-shot 생성. **사람 검수는 사용자 몫(120건 전부 label_status: unreviewed)**
+- G0~G4 완료(cases 120건 + few-shot). 94 passed, ruff 통과. 다음은 G5. **사람 검수는 사용자 몫(120건 전부 label_status: unreviewed)**
 
 ## 다음 할 일
 - (사용자 지시: Phase 계획 승인 생략, 바로 진행. 필수 조건·SPEC 이탈·태그·live/실제 Run은 승인 필요)
-- G4 남은 일: `scripts/build_fewshot.py`(dev 케이스에서 classify·extract·score few-shot 생성)
 - G5: `app.py`(Streamlit, 검토 큐는 core `GET /requests`가 v0.2 제외라 대안 필요) + `triage.yaml` + `eval_spec.yaml` + `configs/runs/Run-01.yaml`
 - 마지막: Fake 모드로 `triage-eval run`·`triage-serve`·streamlit 확인
 
@@ -18,9 +17,9 @@
 ## 실행 방법
 - python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pip` / `-m pytest` / `-m ruff`
 - DB 생성: `python db/seed.py` → `db/game.db`(gitignore) + `db/scenarios.json`(커밋). 두 번 실행 결과 동일(해시)
-- 테스트: `python -m pytest -q` (85 passed) / 린트: `python -m ruff check .` / 포맷: `python -m ruff format .` (docs 제외됨)
+- 테스트: `python -m pytest -q` (94 passed) / 린트: `python -m ruff check .` / 포맷: `python -m ruff format .` (docs 제외됨)
 - tools: `domain/tools.py`의 `registry`(DB 경로는 `GAME_DB_PATH` 환경변수로 재정의, 없으면 `db/game.db`), 모델: `domain/schemas.py`
-- 데이터: `python db/seed.py` → `python scripts/build_seeds.py` → `python scripts/build_cases.py` → `python scripts/check_cases.py`. 신고문은 LLM 대신 템플릿(`build_cases.py`)이 작성(core `gen`은 v0.2 제외), 문체(존댓말/반말·길이·오타)는 케이스별로 변주. test 실행 전에 사람이 `label_status`를 `reviewed`로 바꿔야 함(아니면 `--allow-unreviewed`)
+- 데이터: `python db/seed.py` → `python scripts/build_seeds.py` → `python scripts/build_cases.py` → `python scripts/check_cases.py` → `python scripts/build_fewshot.py`(dev 케이스로 few-shot 생성). 신고문은 LLM 대신 템플릿(`build_cases.py`)이 작성(core `gen`은 v0.2 제외), 문체(존댓말/반말·길이·오타)는 케이스별로 변주. test 실행 전에 사람이 `label_status`를 `reviewed`로 바꿔야 함(아니면 `--allow-unreviewed`)
 - 체인: `domain/chain.py`의 `build_chain(run_vars, model_overrides, *, prompts_dir)`, rubric_v2는 `python scripts/build_rubric.py`로 `domain/rubric.py`에서 생성(테스트가 파일과 일치 확인). few-shot 파일(`prompts/{classify,extract,score}/fewshot.md`)은 G4에서 dev 케이스로 생성(없어도 fewshot=0이면 읽지 않음)
 - 판정 규칙: `domain/rules.py`(`judge`, `claim_status`, `expected_tools`), `REFERENCE_DATE = 2026-11-24`(90일 창 기준)
 - git: 커밋은 `git -c user.name=deviroot666 -c user.email=deviroot666@users.noreply.github.com commit`
