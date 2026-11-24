@@ -34,7 +34,10 @@ def first(rows, group, **match):
 
 def compliant(spec: dict) -> str:
     """A plain text that satisfies the spec: every required string, nothing forbidden."""
-    return " ".join(spec["required"]) + " 그날 있었던 일이라 확인을 부탁드립니다. 감사합니다."
+    parts = [
+        ("피해자 " + r) if r.endswith("명") else r for r in spec["required"]
+    ]  # victims read as victims
+    return " ".join(parts) + " 그날 있었던 일이라 확인을 부탁드립니다. 감사합니다."
 
 
 class Stub:
@@ -178,7 +181,12 @@ def test_run_caches_resumes_and_invalidates_on_a_changed_seed(seeds, tmp_path):
     _, rows = seeds
     subset = rows[:5]
     path = tmp_path / "texts.jsonl"
-    writer = Stub(lambda prompt: "필수 문자열 확인용 글입니다. " + " ".join(_required_from(prompt)))
+    writer = Stub(
+        lambda prompt: (
+            "필수 문자열 확인용 글입니다. "
+            + " ".join(("피해자 " + r) if r.endswith("명") else r for r in _required_from(prompt))
+        )
+    )
     stats = gen_cases.run(writer, subset, path, workers=3, log=lambda *_: None)
     assert stats["done"] == 5 and stats["fallback"] == 0
     cached = build_cases.load_texts(path)
@@ -333,3 +341,15 @@ def test_repeat_report_tells_the_writer_not_to_mention_dismissals(seeds):
     spec = spec_for(row)
     assert any("기각" in f for f in spec["forbidden"])
     assert any("전에도 신고" in line for line in spec["lines"])
+
+
+def test_a_victim_count_must_read_as_victims_not_witnesses(seeds):
+    _, rows = seeds
+    row = first(rows, "clear")
+    spec = spec_for(row)
+    n = row["scenario"]["victims"]
+    others = [r for r in spec["required"] if not r.endswith("명")]
+    witness = " ".join(others) + f" 같은 팀 {n}명이 같은 말을 했어요. 확인 부탁드립니다 감사합니다."
+    assert any("피해" in p for p in validate(witness, spec))
+    victim = " ".join(others) + f" 이 유저 때문에 피해자 {n}명이 생겼어요. 확인 부탁드립니다."
+    assert validate(victim, spec) == []
