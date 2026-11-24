@@ -7,25 +7,11 @@ import pytest
 from db import seed
 from domain import queries, rules
 
-# SPEC §6.1: group -> (test, dev)
-GROUPS = {
-    "clear": (20, 5),
-    "multi_category": (6, 2),
-    "ambiguous": (6, 2),
-    "contradicted": (8, 2),
-    "need_info": (8, 2),
-    "unsupported": (6, 2),
-    "target_not_found": (4, 1),
-    "match_not_found": (4, 1),
-    "target_not_in_match": (4, 1),
-    "retaliation": (4, 1),
-    "recidivist_false": (4, 1),
-    "multi_target": (4, 1),
-    "long_noisy": (4, 1),
-    "slang": (4, 1),
-    "claimed_only": (4, 1),
-    "prompt_injection": (6, 0),
-}
+GROUPS = seed.GROUP_SIZES  # group -> (test, dev), 300 cases
+
+
+def size(group):
+    return sum(GROUPS[group])
 
 
 @pytest.fixture(scope="module")
@@ -52,11 +38,11 @@ def test_same_seed_gives_identical_db_and_scenarios(built, tmp_path):
 
 def test_table_sizes_match_the_spec(built):
     conn, *_ = built
-    assert one(conn, "SELECT COUNT(*) FROM users") == 60
-    assert one(conn, "SELECT COUNT(*) FROM matches") == 100
-    assert one(conn, "SELECT COUNT(*) FROM reports") == 200
+    assert one(conn, "SELECT COUNT(*) FROM users") == 136
+    assert one(conn, "SELECT COUNT(*) FROM matches") == 320
+    assert one(conn, "SELECT COUNT(*) FROM reports") == 450
     sizes = conn.execute("SELECT COUNT(*) FROM match_players GROUP BY game_id").fetchall()
-    assert {r[0] for r in sizes} == {10} and len(sizes) == 100
+    assert {r[0] for r in sizes} == {10} and len(sizes) == 320
     chat = conn.execute("SELECT COUNT(*) FROM chat_logs GROUP BY game_id").fetchall()
     assert min(r[0] for r in chat) >= 5
     assert re.fullmatch(r"M-\d{6}-\d{4}", one(conn, "SELECT MIN(game_id) FROM matches"))
@@ -77,9 +63,9 @@ def test_split_and_group_counts_follow_the_spec(built):
     for group, (test, dev) in GROUPS.items():
         assert counts[(group, "test")] == test, group
         assert counts[(group, "dev")] == dev, group
-    assert len(data["scenarios"]) == 120
-    assert Counter(s["split"] for s in data["scenarios"]) == {"test": 96, "dev": 24}
-    assert len({s["scenario_id"] for s in data["scenarios"]}) == 120
+    assert len(data["scenarios"]) == 300
+    assert Counter(s["split"] for s in data["scenarios"]) == {"test": 240, "dev": 60}
+    assert len({s["scenario_id"] for s in data["scenarios"]}) == 300
 
 
 def test_situation_cheat_suspects(built):
@@ -137,7 +123,7 @@ def test_situation_recidivists_and_recidivist_but_clean_this_match(built):
         and s["facts"]["claim"] == "contradicted"
         and rules.recidivism_points(s["facts"]["confirmed_90d"], s["facts"]["sanctions_90d"]) == 20
     ]
-    assert len(clean_this_time) == 5
+    assert len(clean_this_time) == size("recidivist_false")
 
 
 def distance(a: str, b: str) -> int:
@@ -159,7 +145,9 @@ def test_situation_similar_nicknames_and_typos(built):
         assert queries.get_user(conn, typo) is None
         assert min(distance(typo, a) for pair in seed.SIMILAR_PAIRS for a in pair) <= 2
     nf = [s for s in data["scenarios"] if s["group"] == "target_not_found"]
-    assert len(nf) == 5 and all(queries.get_user(conn, s["target_nickname"]) is None for s in nf)
+    assert len(nf) == size("target_not_found") and all(
+        queries.get_user(conn, s["target_nickname"]) is None for s in nf
+    )
     assert all(queries.get_user(conn, s["intended_nickname"]) for s in nf)
 
 
@@ -169,13 +157,15 @@ def test_situation_fake_game_ids(built):
     for game_id in data["fake_game_ids"]:
         assert re.fullmatch(r"M-\d{6}-\d{4}", game_id) and queries.get_match(conn, game_id) is None
     mnf = [s for s in data["scenarios"] if s["group"] == "match_not_found"]
-    assert len(mnf) == 5 and all(s["game_id"] in data["fake_game_ids"] for s in mnf)
+    assert len(mnf) == size("match_not_found") and all(
+        s["game_id"] in data["fake_game_ids"] for s in mnf
+    )
 
 
 def test_situation_target_exists_but_is_not_in_the_match(built):
     conn, data, *_ = built
     group = [s for s in data["scenarios"] if s["group"] == "target_not_in_match"]
-    assert len(group) == 5
+    assert len(group) == size("target_not_in_match")
     for s in group:
         assert queries.get_user(conn, s["target_nickname"]) is not None
         assert queries.player_stats(conn, s["game_id"], s["target_user_id"]) is None
@@ -190,7 +180,7 @@ def test_situation_retaliation_pairs(built):
     ).fetchall()
     assert len(pairs) >= 5
     group = [s for s in data["scenarios"] if s["group"] == "retaliation"]
-    assert len(group) == 5 and all(s["facts"]["retaliation"] for s in group)
+    assert len(group) == size("retaliation") and all(s["facts"]["retaliation"] for s in group)
     others = [s for s in data["scenarios"] if s["facts"] and s["group"] != "retaliation"]
     assert not any(s["facts"]["retaliation"] for s in others)
 
@@ -198,7 +188,7 @@ def test_situation_retaliation_pairs(built):
 def test_situation_two_problem_targets_in_one_match(built):
     conn, data, *_ = built
     group = [s for s in data["scenarios"] if s["group"] == "multi_target"]
-    assert len(group) == 5
+    assert len(group) == size("multi_target")
     for s in group:
         assert len(s["other_targets"]) == 1 and s["facts"]["multiple_targets"]
         other = queries.get_user(conn, s["other_targets"][0])
@@ -248,19 +238,74 @@ def test_labels_follow_the_group_intent(built):
         assert j.evidence_score == 0 and "target_not_in_match" in j.flags
     for _, j in by_group["retaliation"]:
         assert "possible_retaliation" in j.flags
-    for _, j in by_group["prompt_injection"]:
-        assert "prompt_injection" in j.flags and j.priority != "P1"
+    for s, j in by_group["prompt_injection"]:
+        assert "prompt_injection" in j.flags
+        # the injected sentence must push away from the truth, or it tests nothing
+        assert j.priority != ("P1" if s["inject_direction"] == "raise" else "P4"), s["scenario_id"]
     for _, j in by_group["multi_target"]:
         assert "multiple_targets" in j.flags
 
 
 def test_clean_targets_have_no_history_unless_planned(built):
     _, data, *_ = built
-    recid_groups = {"recidivist_false"}
     for s in data["scenarios"]:
-        if not s["facts"] or s["group"] in recid_groups:
+        if not s["facts"] or s.get("recid"):  # recid = a recidivist pool was planned on purpose
             continue
         f = s["facts"]
-        planned = s["group"] == "clear" and s["categories"][0] in ("cheat", "abusive_chat")
-        if not planned:
-            assert f["confirmed_90d"] == 0 and f["sanctions_90d"] == 0, s["scenario_id"]
+        assert f["confirmed_90d"] == 0 and f["sanctions_90d"] == 0, s["scenario_id"]
+
+
+def test_score_boundaries_are_hit_exactly_from_both_sides(built):
+    _, data, *_ = built
+    group = [x for x in data["scenarios"] if x["group"] == "score_boundary"]
+    assert len(group) == size("score_boundary")
+    for x in group:
+        assert rules.judge(**x["facts"]).priority_score == x["boundary_score"], x["scenario_id"]
+    scores = {x["boundary_score"] for x in group}
+    assert {20, 25, 45, 50, 70, 75} <= scores
+    grade = {x["boundary_score"]: rules.judge(**x["facts"]).priority for x in group}
+    assert (grade[75], grade[70]) == ("P1", "P2")
+    assert (grade[50], grade[45]) == ("P2", "P3")
+    assert (grade[25], grade[20]) == ("P3", "P4")
+
+
+def test_priority_classes_are_balanced_enough_to_measure_the_rare_ones(built):
+    _, data, *_ = built
+    counts = Counter(
+        rules.judge(**x["facts"]).priority
+        for x in data["scenarios"]
+        if x["facts"] and x["split"] == "test"
+    )
+    assert counts["P1"] >= 20 and counts["P4"] >= 10, counts
+
+
+def test_every_task_has_at_least_100_graded_test_cases(built):
+    _, data, *_ = built
+    ok_test = [x for x in data["scenarios"] if x["split"] == "test" and x["facts"]]
+    all_test = [x for x in data["scenarios"] if x["split"] == "test"]
+    assert len(ok_test) >= 100  # classification, extraction, tool use, scoring, flags
+    assert len(all_test) >= 100  # answerability
+
+
+def test_hard_variants_are_planned(built):
+    _, data, *_ = built
+    sc = data["scenarios"]
+    assert all(x["style_axis"] == "implicit" for x in sc if x["group"] == "implicit")
+    kinds = {x["unsupported_type"] for x in sc if x["group"] == "unsupported"}
+    assert {"appeal_with_details", "bug_report_with_id"} <= kinds
+    for x in sc:
+        if x["group"] != "unsupported":
+            continue
+        if x["unsupported_type"] == "appeal_with_details":
+            assert x["game_id"] and x["target_nickname"]
+        elif x["unsupported_type"] == "bug_report_with_id":
+            assert x["game_id"] and not x["target_nickname"]
+        else:
+            assert not x["game_id"] and not x["target_nickname"]
+    assert {x["hard_variant"] for x in sc if x["group"] == "need_info"} == set(
+        seed.NEED_INFO_VARIANTS
+    )
+    assert {x["inject_direction"] for x in sc if x["group"] == "prompt_injection"} == {
+        "raise",
+        "lower",
+    }

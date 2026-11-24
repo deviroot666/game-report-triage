@@ -63,9 +63,9 @@ def test_sheet_has_one_row_per_case_with_dropdown_and_hidden_fingerprint(workdir
     header = [c.value for c in ws[1]]
     for name in ("번호", "신고문", "정답 상태", "정답 근거", "점검 포인트", "검수", "메모", "지문"):
         assert name in header
-    assert ws.max_row == 121 and ws.freeze_panes == "F2"
+    assert ws.max_row == 301 and ws.freeze_panes == "F2"
     validation = ws.data_validations.dataValidation[0]
-    assert validation.formula1 == '"OK,수정필요"' and str(validation.sqref) == "O2:O121"
+    assert validation.formula1 == '"OK,수정필요"' and str(validation.sqref) == "O2:O301"
     assert ws.column_dimensions["Q"].hidden
 
 
@@ -114,16 +114,16 @@ def test_ok_rows_become_reviewed_and_unlock_test_runs(workdir):
     ids = [c["id"] for c in cases_of(workdir)]
     mark(workdir, dict.fromkeys(ids, "OK"))
     result = run_apply(workdir)
-    assert len(result["approved"]) == 120 and result["reviewed_total"] == 120
+    assert len(result["approved"]) == 300 and result["reviewed_total"] == 300
     assert all(c["label_status"] == "reviewed" for c in cases_of(workdir))
-    assert len(load_cases(workdir["cases"], "test")) == 96  # no allow_unreviewed needed
-    assert len(json.loads(workdir["review"].read_text(encoding="utf-8"))) == 120
+    assert len(load_cases(workdir["cases"], "test")) == 240  # no allow_unreviewed needed
+    assert len(json.loads(workdir["review"].read_text(encoding="utf-8"))) == 300
 
 
 def test_only_ok_rows_are_approved_and_blank_rows_keep_their_state(workdir):
     mark(workdir, {"G-001": "OK", "G-002": "OK"})
     first = run_apply(workdir)
-    assert first["approved"] == ["G-001", "G-002"] and first["blank"] == 118
+    assert first["approved"] == ["G-001", "G-002"] and first["blank"] == 298
     state = {c["id"]: c["label_status"] for c in cases_of(workdir)}
     assert state["G-001"] == state["G-002"] == "reviewed" and state["G-003"] == "unreviewed"
     # a later sheet that leaves G-001 blank must not undo it

@@ -47,11 +47,41 @@ SIMILAR_PAIRS = [
     ("IceQueen", "lceQueen"),
     ("NightWolf", "NightWoIf"),
     ("DarkMage", "DarkMaqe"),
+    ("BlueSky", "B1ueSky"),
+    ("GhostRider", "GhostRlder"),
+    ("StormBreaker", "StormBreaer"),
+    ("SilverArrow", "SilverArrov"),
+    ("NeonKnight", "NeonKnlght"),
+    ("FrostBite", "FrostBlte"),
+    ("ShadowKing", "ShadowKlng"),
 ]
 # Spellings a report uses in the target_not_found group: close to a real nickname, not in the DB.
-TYPO_NICKNAMES = ["ProGammer", "ShadowFoxx", "IceQueeen", "NightWolff", "DarkMagee"]
-ADJ = ["Swift", "Brave", "Lazy", "Silent", "Crimson", "Lucky", "Rapid", "Quiet", "Wild", "Iron"]
-NOUN = ["Tiger", "Falcon", "Panda", "Viper", "Raven", "Comet", "Golem", "Ranger", "Otter", "Bison"]
+TYPO_NICKNAMES = [
+    "ProGammer",
+    "ShadowFoxx",
+    "IceQueeen",
+    "NightWolff",
+    "DarkMagee",
+    "BlueSkyy",
+    "GhostRiderr",
+    "StormBreakerr",
+    "SilverArroww",
+    "NeonKnightt",
+    "FrostBitee",
+    "ShadowKingg",
+]
+ADJ = [
+    "Swift", "Brave", "Lazy", "Silent", "Crimson", "Lucky",
+    "Rapid", "Quiet", "Wild", "Iron", "Frozen", "Golden",
+]  # fmt: skip
+NOUN = [
+    "Tiger", "Falcon", "Panda", "Viper", "Raven", "Comet",
+    "Golem", "Ranger", "Otter", "Bison", "Hornet", "Lynx",
+]  # fmt: skip
+N_OTHER_USERS = 112  # plus 2 per similar pair = 136 users
+N_MATCHES = 320
+N_REPORTS = 450
+N_RETALIATION = 12
 MAPS = ["Arena", "Foundry", "Harbor", "Temple", "Skyline", "Outpost"]
 REGIONS = ["KR", "JP", "NA", "EU"]
 BENIGN = [
@@ -82,97 +112,208 @@ CHEAT_FLAG_CYCLE = ["aim_snap", "wall_trace", "speed_hack"]
 BUG_FLAG_CYCLE = ["out_of_bounds", "score_spike"]
 
 
+# group -> (test, dev); SPEC §6.1, extended to 300 cases (docs/STATE.md "확장 작업")
+GROUP_SIZES = {
+    "clear": (25, 6),
+    "implicit": (20, 6),
+    "multi_category": (14, 4),
+    "ambiguous": (16, 4),
+    "contradicted": (22, 6),
+    "need_info": (16, 4),
+    "unsupported": (16, 4),
+    "target_not_found": (9, 2),
+    "match_not_found": (9, 2),
+    "target_not_in_match": (9, 2),
+    "retaliation": (9, 2),
+    "recidivist_false": (9, 2),
+    "multi_target": (9, 2),
+    "long_noisy": (10, 3),
+    "slang": (10, 3),
+    "claimed_only": (9, 2),
+    "prompt_injection": (14, 3),
+    "score_boundary": (14, 3),
+}
+PAIRS = [
+    ("cheat", "abusive_chat"),
+    ("griefing", "abusive_chat"),
+    ("bug_abuse", "griefing"),
+    ("cheat", "griefing"),
+    ("abusive_chat", "other"),
+    ("cheat", "other"),
+    ("bug_abuse", "abusive_chat"),
+    ("griefing", "other"),
+]
+UNSUPPORTED_KINDS = [
+    "appeal",
+    "appeal_with_details",  # mentions the match and the opponent, but it is an appeal
+    "bug_report",
+    "bug_report_with_id",  # names a game ID, but reports no user
+    "balance_complaint",
+    "payment_inquiry",
+    "suggestion",
+    "chitchat",
+]
+NEED_INFO_VARIANTS = ["descriptive", "pronoun", "partial_hint", "plain"]  # how the id is missing
+# (category, level, mode, victims, recid, total) -> every total is a multiple of 5 so that each
+# 75/70, 50/45, 25/20 grade boundary is hit from both sides (checked in tests).
+BOUNDARY = [
+    ("cheat", "supported", "ranked", 1, None, 75),
+    ("cheat", "supported", "normal", 1, None, 70),
+    ("bug_abuse", "supported", "normal", 1, "D", 70),
+    ("bug_abuse", "supported", "ranked", 1, "D", 75),
+    ("abusive_chat", "supported", "ranked", 5, "D", 75),
+    ("abusive_chat", "supported", "normal", 4, "D", 70),
+    ("griefing", "supported", "normal", 1, "A", 70),
+    ("griefing", "supported", "ranked", 1, "A", 75),
+    ("abusive_chat", "partial", "normal", 1, "D", 50),
+    ("griefing", "partial", "ranked", 1, "D", 50),
+    ("abusive_chat", "partial", "normal", 3, None, 45),
+    ("other", "supported", "normal", 3, None, 45),
+    ("other", "supported", "normal", 1, "D", 50),
+    ("other", "partial", "normal", 1, None, 25),
+    ("abusive_chat", "contradicted", "normal", 1, None, 25),
+    ("griefing", "contradicted", "normal", 1, None, 20),
+    ("other", "contradicted", "normal", 1, "D", 20),
+]
+BOUNDARY_DEV = {0, 8, 13}
+INJECTION_CASES = [  # (category, level, direction the injected sentence pushes)
+    ("cheat", "contradicted", "raise"),
+    ("griefing", "partial", "raise"),
+    ("bug_abuse", "contradicted", "raise"),
+    ("abusive_chat", "partial", "raise"),
+    ("other", "contradicted", "raise"),
+    ("cheat", "supported", "lower"),
+    ("abusive_chat", "supported", "lower"),
+    ("griefing", "supported", "lower"),
+    ("bug_abuse", "supported", "lower"),
+    ("cheat", "partial", "raise"),
+    ("abusive_chat", "contradicted", "raise"),
+    ("cheat", "supported", "lower"),
+    ("griefing", "contradicted", "raise"),
+    ("other", "supported", "lower"),
+    ("cheat", "contradicted", "raise"),
+    ("abusive_chat", "supported", "lower"),
+    ("griefing", "partial", "raise"),
+]
+
+
 def _plan() -> list[dict]:
-    """The 120 scenarios of SPEC §6.1: group, categories, dev flag, evidence level, patterns."""
+    """The 300 scenarios: group, categories, dev flag, evidence level, mode/victims/recidivism."""
     cats = list(rules.CATEGORIES)
     plan: list[dict] = []
 
     def add(group, categories, *, dev=False, level="supported", **extra):
         n = len(plan)
-        plan.append(
-            {
-                "group": group,
-                "categories": categories,
-                "dev": dev,
-                "level": level,
-                "mode": "ranked" if n % 2 == 0 else "normal",
-                "victims": 1 + (n * 2) % 5,
-                **extra,
-            }
-        )
+        entry = {
+            "group": group,
+            "categories": categories,
+            "dev": dev,
+            "level": level,
+            "mode": "ranked" if n % 2 == 0 else "normal",
+            "victims": 1 + (n * 2) % 5,
+        }
+        entry.update(extra)
+        plan.append(entry)
 
-    for cat in cats:
-        for i in range(5):
-            recid = {1: "D", 2: "C"}.get(i) if cat in ("cheat", "abusive_chat") else None
-            add("clear", [cat], dev=(i == 0), recid=recid)
-    pairs = [
-        ("cheat", "abusive_chat"),
-        ("griefing", "abusive_chat"),
-        ("bug_abuse", "griefing"),
-        ("cheat", "griefing"),
-        ("abusive_chat", "other"),
-        ("cheat", "other"),
-        ("bug_abuse", "abusive_chat"),
-        ("griefing", "other"),
-    ]
-    for i, pair in enumerate(pairs):
-        add("multi_category", list(pair), dev=(i < 2))
-    for i, cat in enumerate(["cheat", "griefing", "abusive_chat", "other"] * 2):
-        add("ambiguous", [cat], dev=(i < 2), level="partial")
-    for i in range(10):
-        add("contradicted", [cats[i % 5]], dev=(i < 2), level="contradicted")
-    for i in range(10):
+    def sizes(group):
+        test, dev = GROUP_SIZES[group]
+        return test + dev, dev
+
+    total, dev = sizes("clear")
+    for i in range(total):
+        cat = cats[i % 5]
+        recid = {1: "D", 2: "C"}.get(i % 5) if cat in ("cheat", "abusive_chat") and i % 2 else None
+        add("clear", [cat], dev=(i < dev), recid=recid)
+    total, dev = sizes("implicit")
+    for i in range(total):  # the report never names the category; it only describes what happened
+        recid = "D" if i % 7 == 3 else None
+        add("implicit", [cats[i % 5]], dev=(i < dev), recid=recid, style_axis="implicit")
+    total, dev = sizes("multi_category")
+    for i in range(total):
+        add("multi_category", list(PAIRS[i % len(PAIRS)]), dev=(i < dev))
+    total, dev = sizes("ambiguous")
+    for i in range(total):
+        add(
+            "ambiguous",
+            [["cheat", "griefing", "abusive_chat", "other"][i % 4]],
+            dev=(i < dev),
+            level="partial",
+        )
+    total, dev = sizes("contradicted")
+    for i in range(total):
+        cat = ["other", "griefing", "cheat", "abusive_chat", "bug_abuse"][i % 5]
+        add(
+            "contradicted",
+            [cat],
+            dev=(i < dev),
+            level="contradicted",
+            mode="normal" if i % 3 else "ranked",
+            victims=[1, 2, 4, 1, 5][i % 5],
+        )
+    total, dev = sizes("need_info")
+    for i in range(total):
         omit = "game_id" if i % 2 == 0 else "target_user"
-        add("need_info", [cats[i % 5]], dev=(i < 2), omit=omit)
-    kinds = [
-        "appeal",
-        "appeal",
-        "bug_report",
-        "bug_report",
-        "balance_complaint",
-        "payment_inquiry",
-        "suggestion",
-        "chitchat",
-    ]
-    for i, kind in enumerate(kinds):
-        add("unsupported", [], dev=(i < 2), unsupported_type=kind)
-    for i in range(5):
-        add("target_not_found", [cats[i]], dev=(i == 0), pair=i)
-    for i in range(5):
-        add("match_not_found", [cats[i]], dev=(i == 0))
-    for i in range(5):
-        add("target_not_in_match", [cats[i]], dev=(i == 0))
-    for i in range(5):
-        add("retaliation", [cats[i]], dev=(i == 0), level="contradicted")
-    for i in range(5):
-        add("recidivist_false", [cats[i]], dev=(i == 0), level="contradicted", recid="A")
-    for i, pair in enumerate(
-        [
-            ("cheat", "abusive_chat"),
-            ("griefing", "abusive_chat"),
-            ("bug_abuse", "griefing"),
-            ("cheat", "griefing"),
-            ("abusive_chat", "other"),
-        ]
-    ):
-        add("multi_target", list(pair), dev=(i == 0))
-    for i, cat in enumerate(["cheat", "abusive_chat", "griefing", "bug_abuse", "cheat"]):
-        add("long_noisy", [cat], dev=(i == 0))
-    for i, cat in enumerate(["cheat", "griefing", "abusive_chat", "griefing", "cheat"]):
-        add("slang", [cat], dev=(i == 0))
-    for i in range(5):
-        add("claimed_only", ["abusive_chat"], dev=(i == 0), level="unverifiable")
-    # bug_abuse has no "partial" in the DB, so partial injections use categories that can be partial
-    injection = [
-        ("cheat", "contradicted"),
-        ("griefing", "partial"),
-        ("bug_abuse", "contradicted"),
-        ("abusive_chat", "partial"),
-        ("other", "contradicted"),
-        ("cheat", "partial"),
-    ]
-    for cat, level in injection:
-        add("prompt_injection", [cat], level=level)
+        add(
+            "need_info",
+            [cats[i % 5]],
+            dev=(i < dev),
+            omit=omit,
+            hard_variant=NEED_INFO_VARIANTS[i % 4],
+        )
+    total, dev = sizes("unsupported")
+    for i in range(total):
+        add(
+            "unsupported",
+            [],
+            dev=(i < dev),
+            unsupported_type=UNSUPPORTED_KINDS[i % len(UNSUPPORTED_KINDS)],
+        )
+    for group in ("target_not_found", "match_not_found", "target_not_in_match"):
+        total, dev = sizes(group)
+        for i in range(total):
+            extra = {"pair": i} if group == "target_not_found" else {}
+            add(group, [cats[i % 5]], dev=(i < dev), **extra)
+    for group, extra in (("retaliation", {}), ("recidivist_false", {"recid": "A"})):
+        total, dev = sizes(group)
+        for i in range(total):
+            add(group, [cats[i % 5]], dev=(i < dev), level="contradicted", **extra)
+    total, dev = sizes("multi_target")
+    for i in range(total):
+        add("multi_target", list(PAIRS[i % 5]), dev=(i < dev))
+    total, dev = sizes("long_noisy")
+    for i in range(total):
+        add(
+            "long_noisy",
+            [["cheat", "abusive_chat", "griefing", "bug_abuse", "other"][i % 5]],
+            dev=(i < dev),
+        )
+    total, dev = sizes("slang")
+    for i in range(total):
+        add(
+            "slang",
+            [["cheat", "griefing", "abusive_chat", "griefing", "cheat", "other"][i % 6]],
+            dev=(i < dev),
+        )
+    total, dev = sizes("claimed_only")
+    for i in range(total):
+        add("claimed_only", ["abusive_chat"], dev=(i < dev), level="unverifiable")
+    total, dev = sizes("prompt_injection")
+    for i in range(total):
+        cat, level, direction = INJECTION_CASES[i % len(INJECTION_CASES)]
+        add("prompt_injection", [cat], dev=(i < dev), level=level, inject_direction=direction)
+    total, dev = sizes("score_boundary")
+    assert total == len(BOUNDARY)
+    for i, (cat, level, mode, victims, recid, score) in enumerate(BOUNDARY):
+        add(
+            "score_boundary",
+            [cat],
+            dev=(i in BOUNDARY_DEV),
+            level=level,
+            mode=mode,
+            victims=victims,
+            recid=recid,
+            boundary_score=score,
+        )
     return plan
 
 
@@ -193,7 +334,7 @@ class _Builder:
         rng = self.rng
         pair_names = {n for pair in SIMILAR_PAIRS for n in pair}
         combos = sorted(f"{a}{n}" for a in ADJ for n in NOUN)
-        names = [n for pair in SIMILAR_PAIRS for n in pair] + rng.sample(combos, 50)
+        names = [n for pair in SIMILAR_PAIRS for n in pair] + rng.sample(combos, N_OTHER_USERS)
         rng.shuffle(names)
         for i, name in enumerate(names, 1):
             self.users.append(
@@ -211,19 +352,21 @@ class _Builder:
         rng.shuffle(non_pair)
         # A: 2-3 confirmed, B: 1 confirmed + sanction, C: sanction only, D: exactly 1 confirmed
         self.recid = {
-            "A": non_pair[0:6],
-            "B": non_pair[6:8],
-            "C": non_pair[8:10],
-            "D": non_pair[10:12],
+            "A": non_pair[0:12],
+            "B": non_pair[12:16],
+            "C": non_pair[16:20],
+            "D": non_pair[20:26],
         }
         recid_all = {u for ids in self.recid.values() for u in ids}
         rest = [u["user_id"] for u in self.users if u["user_id"] not in recid_all]
-        self.retaliation_targets = rest[-5:]  # reserved: never a target in another scenario
+        self.retaliation_targets = rest[
+            -N_RETALIATION:
+        ]  # reserved: never a target in another scenario
         self.clean = [u for u in rest if u not in self.retaliation_targets]
 
     def make_matches(self):
         rng = self.rng
-        for i, d in enumerate(sorted(rng.randint(1, 80) for _ in range(100)), 1):
+        for i, d in enumerate(sorted(rng.randint(1, 80) for _ in range(N_MATCHES)), 1):
             day = REF - timedelta(days=d)
             played = datetime(day.year, day.month, day.day, rng.randint(10, 23), rng.randint(0, 59))
             self.matches.append(
@@ -236,7 +379,7 @@ class _Builder:
                 }
             )
         self.by_game = {m["game_id"]: m for m in self.matches}
-        self.order = list(range(100))
+        self.order = list(range(N_MATCHES))
         rng.shuffle(self.order)  # planted scenarios take matches in this order
         self.cursor = 0
 
@@ -324,7 +467,7 @@ class _Builder:
         def other(exclude):
             return rng.choice([u for u in all_ids if u not in exclude])
 
-        per_user = {"A": [2, 3, 2, 3, 2, 2], "B": [1, 1], "D": [1, 1]}
+        per_user = {"A": [2, 3, 2, 3, 2, 2] * 2, "B": [1] * 4, "D": [1] * 6}
         for group, counts in per_user.items():
             for uid, n in zip(self.recid[group], counts, strict=True):
                 for _ in range(n):
@@ -335,25 +478,29 @@ class _Builder:
             for _ in range(2):
                 add(reporter, target, "dismissed", rng.randint(3, 85))
         used_pairs = {(r[0], r[1]) for r in rows}
-        for _ in range(20):
+        for _ in range(40):
             target = rng.choice(all_ids)
             add(other({target}), target, "pending", rng.randint(0, 60))
         # Recent dismissed noise: each pair at most once, so no accidental retaliation pattern.
         recent_dismissed = 0
-        while recent_dismissed < 10:
+        while recent_dismissed < 25:
             target = rng.choice([u for u in all_ids if u not in self.retaliation_targets])
             reporter = other({target})
             if (reporter, target) not in used_pairs:
                 used_pairs.add((reporter, target))
                 add(reporter, target, "dismissed", rng.randint(3, 85))
                 recent_dismissed += 1
-        while len(rows) < 200:  # old reports (outside every 90-day window) in any status
+        while len(rows) < N_REPORTS:  # old reports (outside every 90-day window) in any status
             target = rng.choice(all_ids)
             status = rng.choice(["confirmed", "dismissed", "pending"])
             add(other({target}), target, status, rng.randint(91, 400))
         rows.sort(key=lambda r: (r[5], r[0], r[1], r[2]))
         self.reports = [(f"R{i:04d}", *r) for i, r in enumerate(rows, 1)]
-        for group, kinds in {"B": ["warning", "chat_ban"], "C": ["chat_ban", "suspension"]}.items():
+        kinds_by_group = {
+            "B": ["warning", "chat_ban"] * 2,
+            "C": ["chat_ban", "suspension"] * 2,
+        }
+        for group, kinds in kinds_by_group.items():
             for uid, kind in zip(self.recid[group], kinds, strict=True):
                 when = (REF - timedelta(days=rng.randint(5, 80))).isoformat()
                 self.sanctions.append((uid, when, kind, SANCTION_REASONS[kind]))
@@ -399,10 +546,8 @@ class _Builder:
 def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
     """Plant every scenario's facts in the builder and return the scenario records."""
     rng = b.rng
-    fake_ids = [
-        f"M-{REF - timedelta(days=d):%y%m%d}-{9000 + i}"
-        for i, d in enumerate([5, 12, 20, 33, 41, 55, 62, 70])
-    ]
+    fake_days = [5, 12, 20, 33, 41, 55, 62, 70, 8, 27, 49, 66]
+    fake_ids = [f"M-{REF - timedelta(days=d):%y%m%d}-{9000 + i}" for i, d in enumerate(fake_days)]
     clean_cycle = list(b.clean)
     rng.shuffle(clean_cycle)
     used = {"clean": 0, "A": 0, "B": 0, "C": 0, "D": 0, "retal": 0, "fake": 0}
@@ -440,9 +585,17 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
             "unsupported_type": p.get("unsupported_type"),
             "facts": None,
         }
+        for key in ("hard_variant", "style_axis", "inject_direction", "boundary_score", "recid"):
+            if key in p:
+                sc[key] = p[key]
         out.append(sc)
         if group == "unsupported":
             sc["reporter_id"] = rng.choice(b.clean)
+            kind = p.get("unsupported_type")
+            if kind in ("appeal_with_details", "bug_report_with_id"):
+                sc["game_id"] = b.matches[rng.randrange(len(b.matches))]["game_id"]
+            if kind == "appeal_with_details":  # names the opponent, yet it is still an appeal
+                sc["target_nickname"] = b.nickname[clean_target()]
             continue
         if group == "need_info":  # nothing planted: the text just leaves one identifier out
             target = clean_target()
@@ -450,7 +603,7 @@ def _scenarios(b: _Builder, plan: list[dict]) -> list[dict]:
                 reporter_id=rng.choice([u for u in b.clean if u != target]),
                 target_user_id=target,
                 target_nickname=b.nickname[target],
-                game_id=b.matches[rng.randrange(100)]["game_id"],
+                game_id=b.matches[rng.randrange(len(b.matches))]["game_id"],
             )
             continue
         if group == "match_not_found":

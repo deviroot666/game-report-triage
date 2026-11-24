@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (long Korean sentences: writing instructions and report texts)
 """data/seeds.jsonl -> data/cases.jsonl: the report text of every case (SPEC §6.2 step 3).
 
 core's `triage-eval gen` (an LLM writes the text) is a v0.2 item, so a deterministic template
@@ -231,7 +232,21 @@ def compose(seed: dict) -> str:
     rng = random.Random(int(seed["case_id"].split("-")[1]) * 7919)
     group = sc["group"]
     if group == "unsupported":
-        text = rng.choice(UNSUPPORTED[sc["unsupported_type"]][tone])
+        kind = sc["unsupported_type"]
+        if kind == "appeal_with_details":
+            text = (
+                f"{sc['game_id']} 경기에서 {sc['target_nickname']} 유저와 같이 있었다는 이유로 제 계정이 정지됐어요. 억울해서 이의제기합니다."
+                if tone == 0
+                else f"{sc['game_id']} 경기에서 {sc['target_nickname']}랑 같이 있었다고 계정 정지됨. 억울해서 이의제기함."
+            )
+        elif kind == "bug_report_with_id":
+            text = (
+                f"{sc['game_id']} 경기 맵에서 벽 텍스처가 깨져 보였어요. 수정 부탁드려요."
+                if tone == 0
+                else f"{sc['game_id']} 경기 맵 벽 텍스처 깨져 보임. 수정 좀."
+            )
+        else:
+            text = rng.choice(UNSUPPORTED[kind][tone])
         return _layout([text], [], style, rng, middle=False, pool=NEUTRAL[tone])
 
     gid, nick, cats = sc["game_id"], sc["target_nickname"], sc["categories"]

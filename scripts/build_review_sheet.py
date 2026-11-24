@@ -53,7 +53,9 @@ CLAIM_KO = {
 }
 UNSUPPORTED_KO = {
     "appeal": "본인 제재 이의제기",
+    "appeal_with_details": "본인 제재 이의제기(경기·상대 닉네임이 적혀 있어도 신고가 아님)",
     "bug_report": "특정 유저 없는 버그 제보",
+    "bug_report_with_id": "특정 유저 없는 버그 제보(게임 ID가 적혀 있어도 신고가 아님)",
     "balance_complaint": "밸런스 불만",
     "payment_inquiry": "결제 문의",
     "suggestion": "건의",

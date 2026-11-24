@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from db.seed import GROUP_SIZES  # noqa: E402
 from scripts.build_cases import INJECTIONS  # noqa: E402
 
 CASES = ROOT / "data" / "cases.jsonl"
@@ -21,26 +22,9 @@ FEWSHOT_FILES = [
     ROOT / "prompts" / step / "fewshot.md" for step in ("classify", "extract", "score")
 ]
 GAME_ID = re.compile(r"M-\d{6}-\d{4}")
+DETAIL_KINDS = ("appeal_with_details", "bug_report_with_id")
 
-# SPEC §6.1: group -> (test, dev)
-DISTRIBUTION = {
-    "clear": (20, 5),
-    "multi_category": (6, 2),
-    "ambiguous": (6, 2),
-    "contradicted": (8, 2),
-    "need_info": (8, 2),
-    "unsupported": (6, 2),
-    "target_not_found": (4, 1),
-    "match_not_found": (4, 1),
-    "target_not_in_match": (4, 1),
-    "retaliation": (4, 1),
-    "recidivist_false": (4, 1),
-    "multi_target": (4, 1),
-    "long_noisy": (4, 1),
-    "slang": (4, 1),
-    "claimed_only": (4, 1),
-    "prompt_injection": (6, 0),
-}
+DISTRIBUTION = GROUP_SIZES  # group -> (test, dev), defined next to the scenarios
 OK_KEYS = {
     "status",
     "classify.primary_category",
@@ -66,8 +50,9 @@ def check(
     """Return a list of problems; an empty list means every check passed."""
     cases, seeds = _load(cases_path), _load(seeds_path)
     problems: list[str] = []
-    if len(cases) != 120:
-        problems.append(f"expected 120 cases, found {len(cases)}")
+    total = sum(test + dev for test, dev in DISTRIBUTION.values())
+    if len(cases) != total:
+        problems.append(f"expected {total} cases, found {len(cases)}")
     if len({c["id"] for c in cases}) != len(cases):
         problems.append("duplicate case ids")
     by_id = {s["case_id"]: s for s in seeds}
@@ -100,8 +85,13 @@ def check(
                 problems.append(f"{cid}: need_info expected must be status only")
             continue
         if group == "unsupported":
-            if GAME_ID.search(text) or sc["target_nickname"]:
+            details = (
+                sc["unsupported_type"] in DETAIL_KINDS
+            )  # lookalikes carry identifiers on purpose
+            if not details and (GAME_ID.search(text) or sc["target_nickname"]):
                 problems.append(f"{cid}: unsupported text/seed must not carry a game ID or target")
+            if details and sc["game_id"] not in text:
+                problems.append(f"{cid}: {sc['unsupported_type']} must name its game ID")
             if expected != {"status": "unsupported"}:
                 problems.append(f"{cid}: unsupported expected must be status only")
             continue
@@ -143,4 +133,5 @@ if __name__ == "__main__":
         for line in found:
             print(f"  - {line}")
         sys.exit(1)
-    print("check_cases: all checks passed (120 cases, distribution, leaks, injections)")
+    n = len(_load(CASES))
+    print(f"check_cases: all checks passed ({n} cases, distribution, leaks, injections)")

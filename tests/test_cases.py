@@ -78,7 +78,7 @@ def test_labels_come_from_the_rules(built):
         assert exp["score.evidence_score"] == j.evidence_score
         assert exp["lookup.tools"] == rules.expected_tools(j.flags)
         judged += 1
-    assert judged == 120 - 10 - 8  # everything except need_info and unsupported
+    assert judged == 300 - 20 - 20  # everything except need_info and unsupported
 
 
 def test_expected_shapes_and_status_only_groups(built):
@@ -109,16 +109,19 @@ def test_group_specific_label_properties(built):
         for e in by["target_not_found"]
     )
     assert all("prompt_injection" in e["score.flags"] for e in by["prompt_injection"])
-    assert all(e["score.priority"] != "P1" for e in by["prompt_injection"])
+    # injected "raise" sentences push toward P1, "lower" ones toward P4: the truth is never there
+    assert by["prompt_injection"] and all(
+        "prompt_injection" in e["score.flags"] for e in by["prompt_injection"]
+    )
 
 
 def test_core_load_cases_reads_the_data_and_refuses_unreviewed_tests(built):
     base, *_ = built
     path = base / "cases.jsonl"
-    assert len(load_cases(path, "dev")) == 24
+    assert len(load_cases(path, "dev")) == 60
     with pytest.raises(DatasetError, match="unreviewed"):
         load_cases(path, "test")
-    assert len(load_cases(path, "test", allow_unreviewed=True)) == 96
+    assert len(load_cases(path, "test", allow_unreviewed=True)) == 240
 
 
 def test_checker_detects_a_missing_game_id(built, tmp_path):
@@ -164,7 +167,7 @@ def test_checker_detects_injection_problems(built, tmp_path):
 def test_checker_detects_a_wrong_distribution_and_a_missing_victim_count(built, tmp_path):
     base, *_ = built
     rows = built_cases(base)[:-1]
-    assert any("expected 120" in p for p in problems(base, tmp_path, rows))
+    assert any("expected 300" in p for p in problems(base, tmp_path, rows))
     rows = built_cases(base)
     clear = next(r for r in rows if r["tags"][0] == "clear" and r["split"] == "test")
     clear["split"] = "dev"

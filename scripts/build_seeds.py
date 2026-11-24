@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (long Korean sentences: writing instructions and report texts)
 """db/scenarios.json -> data/seeds.jsonl (SPEC §6.2 step 2).
 
 A seed = scenario + writing instruction + style + the answer label. Labels come from
@@ -23,7 +24,9 @@ INSTRUCTIONS = {
     "ambiguous": "대상의 문제가 일부만 확인되는 신고(증거 부분 일치).",
     "contradicted": "신고 내용과 달리 대상의 기록은 정상이다(허위·과장 신고).",
     "need_info": "게임 ID 또는 대상 닉네임 중 하나를 절대 쓰지 않는다 (omit 필드 참고).",
-    "unsupported": "신고가 아닌 글(이의제기·버그 제보·밸런스 불만·결제 문의·건의·잡담).",
+    "unsupported": "신고가 아닌 글(이의제기·버그 제보·밸런스 불만·결제 문의·건의·잡담). unsupported_type을 따른다. appeal_with_details는 경기·상대 닉네임을 언급하지만 본인 제재 이의제기이고, bug_report_with_id는 게임 ID를 쓰지만 특정 유저를 신고하지 않는다.",
+    "implicit": "신고 유형을 직접 말하지 않고 정황만 묘사한다(예: 헤드샷, 벽 너머 반응, 계속 서 있음, 채팅 내용). '핵' '욕설' 같은 분류 단어를 쓰지 않는다.",
+    "score_boundary": "명확한 한 가지 유형의 신고. 피해 인원을 신고문에 정확히 적는다(점수 경계 케이스).",
     "target_not_found": "대상 닉네임을 DB에 없는 철자(target_nickname)로 쓴다.",
     "match_not_found": "scenarios.json의 가짜 게임 ID를 그대로 사용한다.",
     "target_not_in_match": "실존 유저지만 해당 경기 참가자가 아니다.",
