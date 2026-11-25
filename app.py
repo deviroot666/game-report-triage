@@ -7,6 +7,7 @@ the backend; the UI never calls the model itself.
 import streamlit as st
 
 import webui
+from domain.surge import surge_signal
 
 try:  # the hub (hub.py) already set the page config
     st.set_page_config(page_title="게임 신고 검토", layout="wide")
@@ -33,7 +34,9 @@ def render_model_toggle() -> dict | None:
     return webui.model_choices(selected)
 
 
-def remember(response: dict) -> None:
+def remember(response: dict, reporter_id: str | None = None) -> None:
+    previous = st.session_state["queue"].get(response["request_id"]) or {}
+    response["reporter_id"] = reporter_id or previous.get("reporter_id")
     st.session_state["current"] = response
     st.session_state["queue"][response["request_id"]] = response
 
@@ -58,7 +61,10 @@ def render_need_info(response: dict, models: dict | None) -> None:
             return
         try:
             with st.spinner("다시 분석하는 중..."):
-                remember(webui.supplement(response["request_id"], given, models))
+                remember(
+                    webui.supplement(response["request_id"], given, models),
+                    response.get("reporter_id"),
+                )
         except webui.BackendError as exc:
             st.error(str(exc))
             return
@@ -86,10 +92,24 @@ def render_claims_vs_facts(response: dict) -> None:
         st.dataframe(checks, hide_index=True, width="stretch")
 
 
-def render_score(ctx: dict) -> None:
+def render_surge(ctx: dict, reporter_id: str | None) -> None:
+    """Many different reporters on one target in a short time: an urgent-review hint for operators.
+    Computed by the service from the report history; it does not change the score."""
+    signal = surge_signal(ctx, reporter_id)
+    text = webui.surge_text(signal)
+    if not text:
+        return
+    if signal["surge"]:
+        st.error(f"🔴 **다수 신고** — {text}. 점수와 별개로 긴급 검토 대상입니다.")
+    else:
+        st.caption(f"다수 신고 확인: {text}")
+
+
+def render_score(ctx: dict, reporter_id: str | None = None) -> None:
     score = ctx.get("score")
     if not score:
         return
+    render_surge(ctx, reporter_id)
     top = st.columns(3)
     top[0].metric("검토 우선순위", score["priority"])
     top[1].metric("점수", score["priority_score"])
@@ -127,7 +147,7 @@ def render_result(models: dict | None) -> None:
     elif status == "error":
         st.error(f"분석 중 오류가 났습니다: {response['result']['stop_reason']}")
     else:
-        render_score(ctx)
+        render_score(ctx, response.get("reporter_id"))
         render_claims_vs_facts(response)
     render_traces(response)
 
@@ -168,7 +188,8 @@ with intake_tab:
             try:
                 with st.spinner("분석하는 중..."):
                     remember(
-                        webui.analyze(report_text, reporter_id, game_id.strip() or None, models)
+                        webui.analyze(report_text, reporter_id, game_id.strip() or None, models),
+                        reporter_id,
                     )
             except webui.BackendError as exc:
                 # drop the previous report's result so it is not mistaken for this submission's

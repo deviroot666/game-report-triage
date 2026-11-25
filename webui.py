@@ -8,6 +8,7 @@ import os
 import httpx
 
 from domain.labels_ko import LABEL_KO, pretty_game_id
+from domain.surge import surge_signal
 
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 STEPS = ("classify", "extract", "lookup", "score")
@@ -174,6 +175,15 @@ def trace_rows(response: dict) -> list[dict]:
     return rows
 
 
+def surge_text(signal: dict | None) -> str:
+    """One line for the result screen / queue; '' when there is nothing to say."""
+    if signal is None:
+        return ""
+    if not signal["known"]:
+        return f"최근 {signal['days']}일 신고자 수를 확인할 수 없음(조회 기간이 짧음)"
+    return f"최근 {signal['days']}일 서로 다른 신고자 {signal['reporters']}명(이번 신고 포함)"
+
+
 def queue_entry(response: dict) -> dict:
     ctx = ctx_of(response)
     score, extract = ctx.get("score") or {}, ctx.get("extract") or {}
@@ -185,6 +195,7 @@ def queue_entry(response: dict) -> dict:
         "action": ACTION.get(score.get("recommended_action"), ""),
         "target": extract.get("target_user"),
         "game_id": extract.get("game_id"),
+        "surge": surge_signal(ctx, response.get("reporter_id")),
     }
 
 
@@ -201,6 +212,8 @@ def queue_rows(entries: list[dict]) -> list[dict]:
             "신고 대상": e["target"] or "-",
             "게임 ID": pretty_game_id(e["game_id"]),
             "권장 조치": e["action"] or "-",
+            "다수 신고": ("🔴 " if (e.get("surge") or {}).get("surge") else "")
+            + (surge_text(e.get("surge")) or "-"),
             "요청 ID": e["request_id"][:8],
         }
         for e in ordered
