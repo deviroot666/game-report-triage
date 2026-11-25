@@ -1,3 +1,16 @@
+## 2026-11-25 · SPEC을 구현에 맞춤 v0.2 (사용자 승인)
+- 한 일: SPEC에 실제 구현을 반영했다(커밋 c68af29). §1.4·§5.3 rubric v2~v4, `reminder`, `lookup: days90` / §8 Run 계획을 test 240건 Run-01~09로 교체(CoT·context selected·prompt_json·전체 Sonnet은 dev 매트릭스에서만 비교했고 test 계보에는 넣지 않았다고 명시) / §9에 예시 케이스 선택·다수 신고 배지·운영자 결정 기록·실험 결과 화면 추가 / §11 G6를 Run-01~09로 / §13 신설: LLM 백엔드(Claude Code 헤드리스 기본, API는 `TRIAGE_LLM_BACKEND=api`, 비용은 정가 환산, 실제 API 경로 미검증)
+- 결정: 점수·정답·프롬프트·평가 코드는 건드리지 않고 문서만 고쳤다. 새 항목에는 "v0.2 개정"과 날짜를 표시해 v0.1 내용과 구분한다
+- 한계: §8 표는 마크다운 열 정렬이 맞지 않는 부분이 있다(내용 영향 없음). SPEC §0·§1.3의 v0.1 표기는 그대로 둠
+- 다음: 결과 화면(test)의 실제 표시 확인, 제출 정리(README·실행 방법), core 태그 `v0.1.0`은 승인 후
+
+## 2026-11-25 · 실험 결과 화면에 색 기준 추가 (표시만)
+- 배경(사용자 의견): 지표 숫자가 좋은지 나쁜지 한눈에 알기 어렵다
+- 한 일: `results_app.py`·`scripts/run_table.py`에 품질 지표 3단계 색(🟢 좋음 / 🟡 보통 / 🔴 부족)과 범례를 넣었다. 기준값은 `THRESHOLDS`에 지표별로 둔다(예: 분류·추출·tool_use 0.95/0.85, priority.within_1 0.95/0.85, priority.exact·evidence.exact 0.80/0.60, risk_flags 0.85/0.65, contradiction_detection 0.85/0.60, injection_resistance 0.95/0.80). 바꾸면 색·범례·테스트가 함께 바뀐다
+- 결정: 품질 기준값은 **우리가 제안한 값**이다(업계 표준 없음, 화면에 출처 링크 목록과 함께 그렇게 표시). 지연·비용은 절대 기준 없이 **기준선(baseline) 대비 ±10%**로만 색을 정했다(Dev-00과 Dev-00b의 지연 차이 약 9%가 근거). 일반 기준이 배치 검토 큐에 맞지 않아서다
+- 확인: `tests/test_run_table.py`에 색 판정·범례 테스트 추가. 색이 실제 화면에서 보이는지는 직접 확인하지 않았다. test 결과(Run-01~09) 화면에서의 색·그래프는 미확인
+- 다음: 운영자 결정 데이터가 쌓이면 기준값 보정
+
 ## 2026-11-25 · test 최종 Run-01~09 완료 (240건, claude-cli, Haiku 5.5 중심)
 - 한 일: dev에서 정한 순서로 Run-01(baseline, repeats 2)~Run-09를 모두 실행(10:55~13:46, 약 2시간 51분). `triage-eval report`로 `reports/eval_results.xlsx`, `history.csv` 생성
 - 노이즈(Run-01 표준편차): priority.within_1 ±0.017, flags.f1 ±0.027, primary 약 ±0.003. 이 폭 이내는 개선이라 쓰지 않는다(Run-02~09는 repeats 1이라 자체 표준편차는 없음)
