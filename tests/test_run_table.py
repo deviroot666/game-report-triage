@@ -60,3 +60,43 @@ def test_every_friendly_metric_points_at_a_real_summary_key():
     flat_keys = {key for _, key, _ in run_table.COLUMNS}
     for _, key, _ in run_table.KEY_METRICS:
         assert key in flat_keys or key.endswith(".mean"), key
+
+
+def cfg(**variant):
+    return {"prompt_variant": variant, "models": {"score": "haiku", "classify": "haiku"}}
+
+
+def test_label_explains_each_run_in_plain_korean():
+    base = {"run": "Dev-00", "config": cfg(fewshot=0, rubric="v1"), "description": "dev baseline"}
+    again = {
+        "run": "Dev-00b",
+        "config": cfg(),
+        "description": "Dev-00과 같은 설정을 한 번 더(노이즈 측정)",
+    }
+    assert run_table.label(base) == "Dev-00 (기준선)"
+    assert "노이즈 측정" in run_table.label(again)
+    stacked = {
+        "run": "Stk-03",
+        "config": cfg(fewshot=3, rubric="v2", reminder=True, chain="merged"),
+    }
+    text = run_table.label(stacked)
+    assert text.startswith("Stk-03 (") and "예시 3건 제공" in text and "끝에 규칙 다시 강조" in text
+    assert "분류+추출을 한 번에" in text and "채점 기준표(v2)" in text
+
+
+def test_label_names_model_and_lookup_changes():
+    sonnet = {
+        "run": "Run-09",
+        "config": {"prompt_variant": {"lookup": "days90"}, "models": {"score": "sonnet"}},
+    }
+    text = run_table.label(sonnet)
+    assert "신고 이력 90일 조회" in text and "채점만 Sonnet" in text
+    allson = {
+        "run": "X",
+        "config": {"models": dict.fromkeys(("classify", "extract", "lookup", "score"), "sonnet")},
+    }
+    assert "모든 단계 Sonnet" in run_table.label(allson)
+
+
+def test_prefix_help_covers_every_run_family():
+    assert [p for p, _ in run_table.PREFIX_HELP] == ["Dev-", "Stk-", "Run-"]

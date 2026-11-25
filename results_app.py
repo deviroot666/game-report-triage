@@ -46,6 +46,49 @@ def final_run_states() -> list[tuple[str, str]]:
     return out
 
 
+def checkbox_group(title, options, default, prefix, cols=3, labels=None):
+    """A visible checkbox filter (no dropdown), so what is below simply moves down when it grows.
+
+    Returns the checked options in their original order. 모두 선택/모두 해제 buttons included."""
+    st.markdown(f"**{title}**")
+    for opt in options:
+        st.session_state.setdefault(f"{prefix}:{opt}", opt in default)
+
+    def set_all(value: bool) -> None:
+        for opt in options:
+            st.session_state[f"{prefix}:{opt}"] = value
+
+    left, middle, _ = st.columns([2, 2, 6])
+    left.button(
+        "모두 선택", key=f"{prefix}:all", on_click=set_all, args=(True,), use_container_width=True
+    )
+    middle.button(
+        "모두 해제", key=f"{prefix}:none", on_click=set_all, args=(False,), use_container_width=True
+    )
+    grid = st.columns(cols)
+    for i, opt in enumerate(options):
+        grid[i % cols].checkbox((labels or {}).get(opt, opt), key=f"{prefix}:{opt}")
+    return [opt for opt in options if st.session_state[f"{prefix}:{opt}"]]
+
+
+def render_names(chain: list[dict]) -> None:
+    """What each Run id means: the prefix legend and one line per Run (its full setting)."""
+    with st.expander("Run 이름이 무슨 뜻인가요?", expanded=True):
+        for prefix, meaning in run_table.PREFIX_HELP:
+            st.markdown(f"- **{prefix}숫자**: {meaning}")
+        st.dataframe(
+            [
+                {"Run": r["run"], "이 Run의 설정": run_table.label(r).split(" ", 1)[1].strip("()")}
+                for r in chain
+            ],
+            hide_index=True,
+            use_container_width=True,
+        )
+        st.caption(
+            "설정은 위에서부터 누적입니다. 한 줄 아래 Run은 바로 윗줄 설정에 한 가지를 더한 것입니다."
+        )
+
+
 def render_headline(chain: list[dict], runs: list[dict]) -> None:
     first, last = chain[0], chain[-1]
     st.subheader("한눈에 보기")
@@ -69,12 +112,19 @@ def render_headline(chain: list[dict], runs: list[dict]) -> None:
 
 def render_trend(chain: list[dict]) -> None:
     st.subheader("점수가 어떻게 달라졌나")
-    picked = st.multiselect("보고 싶은 항목", KEY_NAMES, default=HEADLINE[:3], key="trend_pick")
+    picked = checkbox_group(
+        "보고 싶은 항목 (체크하면 그래프에 나타납니다)", KEY_NAMES, HEADLINE[:3], "trend", cols=3
+    )
     if not picked:
         st.info("항목을 하나 이상 고르세요.")
         return
     rows = [
-        {"Run": r["run"], "항목": name, "점수(%)": r["flat"].get(KEY_OF[name]) * 100}
+        {
+            "Run": r["run"],
+            "설정": run_table.label(r).split(" ", 1)[1].strip("()"),
+            "항목": name,
+            "점수(%)": r["flat"].get(KEY_OF[name]) * 100,
+        }
         for r in chain
         for name in picked
         if r["flat"].get(KEY_OF[name]) is not None
@@ -87,7 +137,7 @@ def render_trend(chain: list[dict]) -> None:
             x=alt.X("Run:N", sort=order, title="설정을 바꾼 순서"),
             y=alt.Y("점수(%):Q", scale=alt.Scale(domain=[0, 100])),
             color=alt.Color("항목:N", legend=alt.Legend(orient="bottom")),
-            tooltip=["Run", "항목", alt.Tooltip("점수(%):Q", format=".0f")],
+            tooltip=["Run", "설정", "항목", alt.Tooltip("점수(%):Q", format=".0f")],
         )
         .properties(height=320)
     )
@@ -96,11 +146,12 @@ def render_trend(chain: list[dict]) -> None:
 
 def render_steps(chain: list[dict], runs: list[dict]) -> None:
     st.subheader("단계마다 무엇을 바꿨고, 나아졌나")
-    name = st.selectbox(
+    name = st.radio(
         "어느 항목으로 판단할까요",
         KEY_NAMES,
         index=KEY_NAMES.index("우선순위 등급 맞히기"),
         key="steps_pick",
+        horizontal=True,
     )
     st.caption(MEANING[name])
     key = KEY_OF[name]
@@ -125,14 +176,23 @@ def render_steps(chain: list[dict], runs: list[dict]) -> None:
 def render_compare(chain: list[dict]) -> None:
     st.subheader("두 설정을 나란히 비교")
     ids = [r["run"] for r in chain]
-    left, right = st.columns(2)
-    a = left.selectbox("설정 A", ids, index=0, key="cmp_a")
-    b = right.selectbox("설정 B", ids, index=len(ids) - 1, key="cmp_b")
+    names = {r["run"]: run_table.label(r) for r in chain}
+    chosen = checkbox_group(
+        "비교할 설정 (원하는 만큼 체크하세요)",
+        ids,
+        [ids[0], ids[-1]],
+        "cmp",
+        cols=1,
+        labels=names,
+    )
+    if not chosen:
+        st.info("설정을 하나 이상 체크하세요.")
+        return
     by_id = {r["run"]: r for r in chain}
     rows = [
         {"항목": name, "설정": run_id, "점수(%)": by_id[run_id]["flat"].get(KEY_OF[name], 0) * 100}
         for name in KEY_NAMES
-        for run_id in dict.fromkeys([a, b])
+        for run_id in chosen
         if by_id[run_id]["flat"].get(KEY_OF[name]) is not None
     ]
     chart = (
@@ -152,12 +212,14 @@ def render_compare(chain: list[dict]) -> None:
 
 def render_failures(chain: list[dict]) -> None:
     st.subheader("어디서 틀렸나")
-    pick = st.selectbox(
+    pick = st.radio(
         "어느 설정의 실패를 볼까요",
         [r["run"] for r in chain],
         index=len(chain) - 1,
         key="fail_pick",
+        horizontal=True,
     )
+    st.caption(run_table.label(next(r for r in chain if r["run"] == pick)))
     run = next(r for r in chain if r["run"] == pick)
     failures = run["summary"].get("failures") or {}
     if not failures:
@@ -220,7 +282,12 @@ def render_raw(runs: list[dict]) -> None:
     with st.expander("전문가용: 원본 표와 요약 JSON"):
         st.dataframe(run_table.table(runs), use_container_width=True, hide_index=True)
         st.dataframe(run_table.failures(runs), use_container_width=True, hide_index=True)
-        pick = st.selectbox("자세히 볼 Run", [r["run"] for r in runs], key="raw_pick")
+        pick = st.selectbox(
+            "자세히 볼 Run",
+            [r["run"] for r in runs],
+            key="raw_pick",
+            format_func={r["run"]: run_table.label(r) for r in runs}.get,
+        )
         st.json(next(r for r in runs if r["run"] == pick)["summary"], expanded=False)
 
 
@@ -253,13 +320,19 @@ def main() -> None:
         render_progress(split)
         return
     ids = [r["run"] for r in pool]
+    names = {r["run"]: run_table.label(r) for r in runs}
     default_last = "Stk-06" if "Stk-06" in ids else ids[-1]
-    last = st.selectbox(
-        "어디까지의 변화를 볼까요 (마지막 설정)", ids, index=ids.index(default_last)
+    last = st.radio(
+        "어디까지의 변화를 볼까요 (마지막 설정)",
+        ids,
+        index=ids.index(default_last),
+        horizontal=True,
     )
+    st.caption(names[last])
     chain = run_table.lineage(runs, last)
     if len(chain) < 2:
         st.info(f"{last}는 비교할 이전 설정이 없는 기준선입니다. 첫 점수만 보여줍니다.")
+    render_names(chain)
     render_headline(chain, runs)
     render_trend(chain)
     render_steps(chain, runs)

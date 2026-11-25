@@ -48,7 +48,7 @@ def load_runs(runs_dir: Path = RUNS) -> list[dict]:
     for path in sorted(Path(runs_dir).glob("*/summary.json")):
         summary = json.loads(path.read_text(encoding="utf-8"))
         config_path = path.parent / "config.yaml"
-        changed, parent, description = "", None, ""
+        changed, parent, description, config = "", None, "", {}
         if config_path.is_file():
             import yaml
 
@@ -59,6 +59,7 @@ def load_runs(runs_dir: Path = RUNS) -> list[dict]:
         rows.append(
             {
                 "run": path.parent.name,
+                "config": config,
                 "changed": changed,
                 "parent": parent,
                 "description": description,
@@ -224,3 +225,62 @@ def steps(chain: list[dict], key: str, spread: float | None) -> list[dict]:
         )
         previous = value
     return out
+
+
+PREFIX_HELP = [
+    (
+        "Dev-",
+        "튜닝 연습(dev 60건). 설정을 하나만 바꿔 보며 무엇이 도움이 되는지 찾은 실험. Dev-00은 기준선, Dev-00b는 같은 기준선을 한 번 더 돌려 노이즈를 잰 것",
+    ),
+    (
+        "Stk-",
+        "쌓기(stacked). 도움이 된 설정을 하나씩 위에 얹어 가는 줄. Stk-02는 Stk-01 위에 한 가지를 더한 것",
+    ),
+    (
+        "Run-",
+        "최종 시험(test 240건). 튜닝에 쓰지 않은 데이터로 마지막에 한 번 재는 실험. Run-01이 기준선",
+    ),
+]
+_RUBRIC_KO = {
+    "v2": "채점 기준표(v2)",
+    "v3": "채점 기준표 + 증거 판정 기준(v3)",
+    "v4": "채점 기준표 + 증거·위험신호 판정 기준(v4)",
+}
+
+
+def setting_phrases(config: dict) -> list[str]:
+    """The settings that differ from the plain baseline, in plain Korean."""
+    variant = (config or {}).get("prompt_variant") or {}
+    models = (config or {}).get("models") or {}
+    out = []
+    if variant.get("fewshot"):
+        out.append(f"예시 {variant['fewshot']}건 제공")
+    if variant.get("rubric") in _RUBRIC_KO:
+        out.append(_RUBRIC_KO[variant["rubric"]])
+    if variant.get("cot"):
+        out.append("단계별 추론(CoT)")
+    if variant.get("context") == "selected":
+        out.append("관련 정보만 골라 전달")
+    if variant.get("reminder"):
+        out.append("끝에 규칙 다시 강조")
+    if variant.get("structured_mode") == "prompt_json":
+        out.append("JSON을 글로 요청")
+    if variant.get("chain") == "merged":
+        out.append("분류+추출을 한 번에")
+    if variant.get("lookup") == "days90":
+        out.append("신고 이력 90일 조회")
+    values = {models.get(k) for k in ("classify", "extract", "lookup", "score")}
+    if values == {"sonnet"}:
+        out.append("모든 단계 Sonnet")
+    elif models.get("score") == "sonnet":
+        out.append("채점만 Sonnet")
+    return out
+
+
+def label(run: dict) -> str:
+    """'Stk-03 (예시 3건 제공 + 채점 기준표(v2) + ...)' : the id and what the setting is."""
+    phrases = setting_phrases(run.get("config") or {})
+    if not phrases:
+        again = "노이즈" in (run.get("description") or "")
+        return f"{run['run']} (기준선{' 재실행: 노이즈 측정' if again else ''})"
+    return f"{run['run']} ({' + '.join(phrases)})"

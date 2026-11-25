@@ -53,3 +53,15 @@ def test_the_results_page_renders_the_real_runs_and_the_status_table():
     assert not app.exception
     assert any("실험 결과" in t.value for t in app.title)
     assert len(app.dataframe) >= 1
+
+
+def test_results_filters_are_checkboxes_and_clear_all_shows_a_hint():
+    app = AppTest.from_file(str(ROOT / "results_app.py"), default_timeout=30).run()
+    assert not app.exception
+    keys = {c.key for c in app.checkbox}
+    assert any(k.startswith("trend:") for k in keys) and any(k.startswith("cmp:") for k in keys)
+    assert not app.multiselect  # the filters are checkboxes, not a dropdown list
+    next(b for b in app.button if b.key == "trend:none").click()
+    app.run()
+    assert not app.exception
+    assert any("하나 이상" in i.value for i in app.info)
