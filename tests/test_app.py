@@ -257,3 +257,40 @@ def test_operator_decision_is_saved_and_shown_in_the_queue(backend, case):
     saved = list(DecisionStore().latest().values())
     assert len(saved) == 1 and saved[0]["action"] == "confirmed"
     assert saved[0]["model_priority"] == rules.judge(**case["facts"]).priority
+
+
+def test_load_examples_dev_only_and_sorted():
+    cases = webui.load_examples()
+    assert cases
+    assert {c["split"] for c in cases} == {"dev"}
+    assert all(c["input"]["report_text"].strip() for c in cases)
+    assert webui.example_label(cases[0]).startswith("[명확] ")
+
+
+def test_compare_expected_marks_each_field():
+    response = {
+        "status": "ok",
+        "result": {
+            "ctx": {
+                "classify": {"primary_category": "cheat"},
+                "extract": {"game_id": "M-261006-0191", "target_user": "IronRaven"},
+                "score": {"evidence_score": 2, "priority": "P2", "flags": []},
+            }
+        },
+    }
+    expected = {
+        "status": "ok",
+        "classify.primary_category": "cheat",
+        "extract.game_id": "M-261006-0191",
+        "extract.target_user": "IronRaven",
+        "score.evidence_score": 2,
+        "score.priority": "P1",
+        "score.flags": [],
+    }
+    rows = {r["항목"]: r["결과"] for r in webui.compare_expected(response, expected)}
+    assert rows["우선순위"] == "❌"
+    assert rows["주 유형"] == rows["증거 완성도"] == rows["위험 플래그"] == "✅"
+    short = webui.compare_expected(
+        {"status": "need_info", "result": {"ctx": {}}}, {"status": "need_info"}
+    )
+    assert [r["결과"] for r in short] == ["✅"]

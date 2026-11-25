@@ -16,6 +16,7 @@ except st.errors.StreamlitAPIException:
     pass
 st.session_state.setdefault("current", None)  # the response shown in the result area
 st.session_state.setdefault("queue", {})  # request_id -> response (this browser session)
+st.session_state.setdefault("f_reporter", "U001")  # intake form default
 
 
 def render_status(response: dict) -> None:
@@ -203,6 +204,7 @@ def render_result(models: dict | None) -> None:
         st.caption("분석 결과가 여기에 표시됩니다.")
         return
     render_status(response)
+    render_comparison(response)
     status, ctx = response["status"], webui.ctx_of(response)
     if status == "need_info":
         render_claims_vs_facts(response)
@@ -245,12 +247,61 @@ st.title("게임 신고 검토 우선순위")
 models = render_model_toggle()
 intake_tab, queue_tab = st.tabs(["신고 접수·결과", "검토 큐"])
 
+@st.cache_data
+def example_cases() -> list[dict]:
+    return webui.load_examples()
+
+
+def load_example() -> None:
+    """Fill the intake form from the picked example (runs before the next rerun draws widgets)."""
+    case = st.session_state.get("example_pick")
+    if case:
+        st.session_state["f_text"] = case["input"]["report_text"]
+        st.session_state["f_reporter"] = case["input"]["reporter_id"]
+        st.session_state["f_game"] = ""
+        st.session_state["example"] = case
+
+
+def render_example_picker() -> None:
+    cases = example_cases()
+    if not cases:
+        return
+    with st.expander(f"예시 케이스에서 고르기 (dev {len(cases)}건)"):
+        st.caption(
+            "튜닝용 dev 케이스만 보여줍니다(test는 최종 평가용이라 제외). "
+            "고르면 아래 입력칸이 채워지고, 분석 후 정답과 비교해 줍니다."
+        )
+        cols = st.columns([4, 1])
+        cols[0].selectbox(
+            "케이스",
+            cases,
+            index=None,
+            placeholder="그룹별로 정렬된 목록에서 선택",
+            format_func=webui.example_label,
+            key="example_pick",
+            label_visibility="collapsed",
+        )
+        cols[1].button("불러오기", on_click=load_example, width="stretch")
+
+
+def render_comparison(response: dict) -> None:
+    expected = st.session_state.get("expected")
+    if not expected or st.session_state.get("expected_rid") != response["request_id"]:
+        return
+    rows = webui.compare_expected(response, expected)
+    hit = sum(r["결과"] == "✅" for r in rows)
+    with st.expander(f"정답과 비교 ({hit}/{len(rows)} 일치)", expanded=True):
+        st.dataframe(rows, hide_index=True, width="stretch")
+        st.caption("정답은 DB 사실에서 규칙으로 계산한 값이고, 케이스 구성은 사람이 검수했습니다.")
+
+
 with intake_tab:
+    render_example_picker()
     with st.form("intake_form"):
-        report_text = st.text_area("신고 내용", height=160)
+        report_text = st.text_area("신고 내용", height=160, key="f_text")
         cols = st.columns(2)
-        reporter_id = cols[0].text_input("신고자 ID", value="U001")
-        game_id = cols[1].text_input("게임 ID (선택)")
+        reporter_id = cols[0].text_input("신고자 ID", key="f_reporter")
+        game_id = cols[1].text_input("게임 ID (선택)", key="f_game")
         submitted = st.form_submit_button("분석")
     if submitted:
         if not report_text.strip():
@@ -258,10 +309,14 @@ with intake_tab:
         else:
             try:
                 with st.spinner("분석하는 중..."):
-                    remember(
-                        webui.analyze(report_text, reporter_id, game_id.strip() or None, models),
-                        reporter_id,
+                    response = webui.analyze(
+                        report_text, reporter_id, game_id.strip() or None, models
                     )
+                    remember(response, reporter_id)
+                example = st.session_state.get("example")
+                same = example and example["input"]["report_text"] == report_text
+                st.session_state["expected"] = example["expected"] if same else None
+                st.session_state["expected_rid"] = response["request_id"]
             except webui.BackendError as exc:
                 # drop the previous report's result so it is not mistaken for this submission's
                 st.session_state["current"] = None

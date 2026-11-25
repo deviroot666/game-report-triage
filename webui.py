@@ -3,12 +3,14 @@
 The UI only talks to the FastAPI backend over HTTP (SPEC §6); keys, models and tools stay there.
 """
 
+import json
 import os
+from pathlib import Path
 
 import httpx
 
 from domain.decisions import ACTION_KO as DECISION_KO
-from domain.labels_ko import LABEL_KO, pretty_game_id
+from domain.labels_ko import FLAG_KO, GROUP_KO, LABEL_KO, STATUS_KO, pretty_game_id
 from domain.surge import surge_signal
 
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
@@ -171,6 +173,82 @@ def trace_rows(response: dict) -> list[dict]:
                 "tool calls": t["tool_calls"],
                 "schema ok": t["schema_valid"],
                 "error": t["error"] or "",
+            }
+        )
+    return rows
+
+
+CASES_PATH = Path(__file__).resolve().parent / "data" / "cases.jsonl"
+
+
+def load_examples(path: Path = CASES_PATH) -> list[dict]:
+    """Demo cases for the intake form: dev split only (test cases stay out of tuning), non-blank.
+
+    Sorted by group (GROUP_KO order) then id, so the picker lists them top-down by group.
+    """
+    if not path.exists():
+        return []
+    order = list(GROUP_KO)
+    cases = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        case = json.loads(line) if line.strip() else None
+        if not case or case["split"] != "dev" or not case["input"]["report_text"].strip():
+            continue
+        cases.append(case)
+    cases.sort(key=lambda c: (order.index(c["tags"][0]) if c["tags"][0] in order else 99, c["id"]))
+    return cases
+
+
+def example_label(case: dict) -> str:
+    """'[허위·모순] G-082 · 채팅창 광고 및 도배 신고합니다'"""
+    text = case["input"]["report_text"]
+    first = text.splitlines()[0].strip()
+    title = first.removeprefix("제목:").strip() if first.startswith("제목:") else first
+    group = GROUP_KO.get(case["tags"][0], case["tags"][0])
+    return f"[{group}] {case['id']} · {title[:30] or '(제목 없음)'}"
+
+
+def compare_expected(response: dict, expected: dict) -> list[dict]:
+    """Model answer next to the answer label of the loaded example case (✅ / ❌ per field)."""
+    ctx = ctx_of(response)
+    classify, extract = ctx.get("classify") or {}, ctx.get("extract") or {}
+    score = ctx.get("score") or {}
+    pairs = [("처리 상태", expected.get("status"), response["status"], STATUS_KO)]
+    if expected.get("status") == "ok":
+        pairs += [
+            (
+                "주 유형",
+                expected.get("classify.primary_category"),
+                classify.get("primary_category"),
+            ),
+            ("게임 ID", expected.get("extract.game_id"), extract.get("game_id")),
+            ("신고 대상", expected.get("extract.target_user"), extract.get("target_user")),
+            ("증거 완성도", expected.get("score.evidence_score"), score.get("evidence_score")),
+            ("우선순위", expected.get("score.priority"), score.get("priority")),
+            (
+                "위험 플래그",
+                sorted(expected.get("score.flags") or []),
+                sorted(score.get("flags") or []),
+            ),
+        ]
+
+    def shown(value, names=None):
+        if isinstance(value, list):
+            return ", ".join((names or FLAG_KO).get(v, v) for v in value) or "없음"
+        if names:
+            return names.get(value, value)
+        if value in LABEL_KO:
+            return LABEL_KO[value]
+        return "-" if value is None else str(value)
+
+    rows = []
+    for name, want, got, *names in pairs:
+        rows.append(
+            {
+                "항목": name,
+                "정답": shown(want, *names),
+                "모델": shown(got, *names),
+                "결과": "✅" if want == got else "❌",
             }
         )
     return rows
