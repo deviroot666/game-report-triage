@@ -100,3 +100,28 @@ def test_label_names_model_and_lookup_changes():
 
 def test_prefix_help_covers_every_run_family():
     assert [p for p, _ in run_table.PREFIX_HELP] == ["Dev-", "Stk-", "Run-"]
+
+
+def test_grade_bands_for_higher_and_lower_is_better_metrics():
+    acc = "metrics.tasks.scoring.priority.exact_rate.mean"  # good >= 0.80, bad < 0.60
+    assert run_table.grade(acc, 0.80) == "good" and run_table.grade(acc, 0.79) == "mid"
+    assert run_table.grade(acc, 0.60) == "mid" and run_table.grade(acc, 0.59) == "bad"
+    lat = "metrics.latency.mean_s.mean"  # good <= 30, bad > 45
+    assert run_table.grade(lat, 30) == "good" and run_table.grade(lat, 31) == "mid"
+    assert run_table.grade(lat, 45) == "mid" and run_table.grade(lat, 46) == "bad"
+    assert run_table.grade(acc, None) is None and run_table.grade("unknown.key", 1) is None
+
+
+def test_cost_total_is_graded_per_case():
+    assert run_table.grade(run_table.COST_TOTAL_KEY, 0.003) == "good"
+    assert run_table.grade(run_table.COST_TOTAL_KEY, 0.02) == "bad"
+
+
+def test_every_table_column_has_a_band_and_the_legend_lists_them_all():
+    keys = {key for _, key, _ in run_table.COLUMNS}
+    missing = {k for k in keys if k != run_table.COST_TOTAL_KEY} - set(run_table.THRESHOLDS)
+    assert not missing, missing
+    rows = run_table.legend_rows()
+    assert len(rows) == len(run_table.THRESHOLDS)
+    first = next(r for r in rows if r["항목"] == "등급 정확")
+    assert first["🟢 초록(좋음)"] == "80% 이상" and first["🔴 빨강(부족)"] == "60% 미만"

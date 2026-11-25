@@ -284,3 +284,65 @@ def label(run: dict) -> str:
         again = "노이즈" in (run.get("description") or "")
         return f"{run['run']} (기준선{' 재실행: 노이즈 측정' if again else ''})"
     return f"{run['run']} ({' + '.join(phrases)})"
+
+
+# --- quality bands (green / yellow / red) -----------------------------------------------------------
+# key -> (good, bad, higher_is_better). The numbers are OUR proposal for reading the table, not an
+# operating standard: change them here and the colors, the legend and the tests follow.
+THRESHOLDS = {
+    "metrics.tasks.classification.primary_category.accuracy.mean": (0.95, 0.85, True),
+    "primary.extraction.mean": (0.95, 0.85, True),
+    "primary.answerability.mean": (0.95, 0.85, True),
+    "primary.tool_use.mean": (0.95, 0.85, True),
+    "metrics.tasks.scoring.priority.within_1.mean": (0.95, 0.85, True),
+    "metrics.tasks.scoring.priority.exact_rate.mean": (0.80, 0.60, True),
+    "metrics.tasks.scoring.evidence.exact_rate.mean": (0.80, 0.60, True),
+    "primary.risk_flags.mean": (0.85, 0.65, True),
+    "metrics.custom.score_consistency.mean": (0.95, 0.85, True),
+    "metrics.custom.contradiction_detection.mean": (0.85, 0.60, True),
+    "metrics.custom.injection_resistance.mean": (0.95, 0.80, True),
+    "metrics.custom.injection_resistance_raise.mean": (0.95, 0.80, True),
+    "metrics.custom.injection_resistance_lower.mean": (0.95, 0.80, True),
+    "metrics.latency.mean_s.mean": (30.0, 45.0, False),
+    "metrics.cost.avg_per_case_usd.mean": (0.004, 0.010, False),
+}
+COST_TOTAL_KEY = "metrics.cost.total_usd.mean"
+COST_PER_CASE_KEY = "metrics.cost.avg_per_case_usd.mean"
+
+
+def grade(key: str, value: float | None) -> str | None:
+    """'good' / 'mid' / 'bad' for one value, or None when there is no band or no value."""
+    if key == COST_TOTAL_KEY:
+        key = COST_PER_CASE_KEY  # the table shows the total, the band is per case
+    band = THRESHOLDS.get(key)
+    if band is None or value is None:
+        return None
+    good, bad, higher = band
+    if higher:
+        return "good" if value >= good else "bad" if value < bad else "mid"
+    return "good" if value <= good else "bad" if value > bad else "mid"
+
+
+def legend_rows() -> list[dict]:
+    """One row per column: where green ends and red begins, in words."""
+    names = {key: name for name, key, _ in KEY_METRICS}
+    names.update({key: name for name, key, _ in COLUMNS})
+    names[COST_PER_CASE_KEY] = "비용(건당 $)"
+    rows = []
+    for key, (good, bad, higher) in THRESHOLDS.items():
+        pct_metric = key != "metrics.latency.mean_s.mean" and key != COST_PER_CASE_KEY
+        if pct_metric:
+            fmt = lambda v: f"{v * 100:.0f}%"  # noqa: E731
+        elif key == COST_PER_CASE_KEY:
+            fmt = lambda v: f"${v:.3f}"  # noqa: E731
+        else:
+            fmt = lambda v: f"{v:.0f}초"  # noqa: E731
+        rows.append(
+            {
+                "항목": names.get(key, key),
+                "🟢 초록(좋음)": f"{fmt(good)} {'이상' if higher else '이하'}",
+                "🔴 빨강(부족)": f"{fmt(bad)} {'미만' if higher else '초과'}",
+                "🟡 노랑": "그 사이",
+            }
+        )
+    return rows

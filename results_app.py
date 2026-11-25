@@ -27,6 +27,28 @@ HEADLINE = [
 ]
 
 
+BAND_CSS = {
+    "good": "background-color: rgba(46, 160, 67, 0.38)",
+    "mid": "background-color: rgba(250, 190, 40, 0.32)",
+    "bad": "background-color: rgba(226, 75, 74, 0.42)",
+}
+
+
+def css_for(key: str, value) -> str:
+    """Cell color for one value: green good, yellow in between, red poor ('' when no band)."""
+    return BAND_CSS.get(run_table.grade(key, value) or "", "")
+
+
+def render_legend() -> None:
+    with st.expander("색깔 기준 (초록 = 좋음 / 노랑 = 보통 / 빨강 = 부족)"):
+        st.dataframe(run_table.legend_rows(), hide_index=True, use_container_width=True)
+        st.caption(
+            "이 기준은 표를 읽기 쉽게 하려고 우리가 정한 값이며 운영 기준이 아닙니다. "
+            "기준을 바꾸려면 `scripts/run_table.py`의 THRESHOLDS를 고치면 색과 이 표가 함께 바뀝니다. "
+            "점수가 기준에 가까워도 노이즈(같은 설정을 다시 돌릴 때의 흔들림) 안의 차이는 의미가 작습니다."
+        )
+
+
 def pct(value: float | None) -> str:
     return "-" if value is None else f"{value * 100:.0f}%"
 
@@ -157,7 +179,7 @@ def render_steps(chain: list[dict], runs: list[dict]) -> None:
     key = KEY_OF[name]
     spread = run_table.noise(runs, key, chain[0]["run"])
     rows = run_table.steps(chain, key, spread)
-    st.dataframe(
+    table = pd.DataFrame(
         [
             {
                 "Run": r["run"],
@@ -167,10 +189,15 @@ def render_steps(chain: list[dict], runs: list[dict]) -> None:
                 "판단": r["verdict"],
             }
             for r in rows
-        ],
-        hide_index=True,
-        use_container_width=True,
+        ]
     )
+    colors = pd.DataFrame("", index=table.index, columns=table.columns)
+    colors["점수"] = [css_for(key, r["value"]) for r in rows]
+    st.dataframe(
+        table.style.apply(lambda _: colors, axis=None), hide_index=True, use_container_width=True
+    )
+    st.caption("점수 칸 색: 초록 = 좋음, 노랑 = 보통, 빨강 = 부족 (기준은 아래 표)")
+    render_legend()
 
 
 def render_compare(chain: list[dict]) -> None:
@@ -280,13 +307,42 @@ def render_progress(split: str) -> None:
 
 def render_raw(runs: list[dict]) -> None:
     with st.expander("전문가용: 원본 표와 요약 JSON"):
-        st.dataframe(run_table.table(runs), use_container_width=True, hide_index=True)
+        render_legend()
+        names = {r["run"]: run_table.label(r) for r in runs}
+        rows = [
+            {
+                "Run": r["run"],
+                "변경": r["changed"] or "(baseline)",
+                **{name: r["flat"].get(key) for name, key, _ in run_table.COLUMNS},
+            }
+            for r in runs
+        ]
+        table = pd.DataFrame(rows)
+        colors = pd.DataFrame("", index=table.index, columns=table.columns)
+        for name, key, _ in run_table.COLUMNS:
+            colors[name] = [css_for(key, v) for v in table[name].tolist()]
+        formats = {
+            name: (lambda v: "-" if pd.isna(v) else f"{v * 100:.0f}%") if pct else None
+            for name, _, pct in run_table.COLUMNS
+        }
+        formats["지연(초)"] = lambda v: "-" if pd.isna(v) else f"{v:.1f}"
+        formats["비용($)"] = lambda v: "-" if pd.isna(v) else f"{v:.3f}"
+        # cost is graded per case but shown as the run total
+        colors["비용($)"] = [
+            css_for(run_table.COST_PER_CASE_KEY, r["flat"].get(run_table.COST_PER_CASE_KEY))
+            for r in runs
+        ]
+        styled = table.style.apply(lambda _: colors, axis=None).format(
+            {k: v for k, v in formats.items() if v is not None}
+        )
+        st.dataframe(styled, use_container_width=True, hide_index=True)
+        st.caption("색: 초록 = 좋음, 노랑 = 보통, 빨강 = 부족. 비용 색은 건당 비용 기준입니다.")
         st.dataframe(run_table.failures(runs), use_container_width=True, hide_index=True)
         pick = st.selectbox(
             "자세히 볼 Run",
             [r["run"] for r in runs],
             key="raw_pick",
-            format_func={r["run"]: run_table.label(r) for r in runs}.get,
+            format_func=names.get,
         )
         st.json(next(r for r in runs if r["run"] == pick)["summary"], expanded=False)
 
