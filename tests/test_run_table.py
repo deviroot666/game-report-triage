@@ -102,26 +102,40 @@ def test_prefix_help_covers_every_run_family():
     assert [p for p, _ in run_table.PREFIX_HELP] == ["Dev-", "Stk-", "Run-"]
 
 
-def test_grade_bands_for_higher_and_lower_is_better_metrics():
+def test_grade_bands_for_quality_metrics():
     acc = "metrics.tasks.scoring.priority.exact_rate.mean"  # good >= 0.80, bad < 0.60
     assert run_table.grade(acc, 0.80) == "good" and run_table.grade(acc, 0.79) == "mid"
     assert run_table.grade(acc, 0.60) == "mid" and run_table.grade(acc, 0.59) == "bad"
-    lat = "metrics.latency.mean_s.mean"  # good <= 30, bad > 45
-    assert run_table.grade(lat, 30) == "good" and run_table.grade(lat, 31) == "mid"
-    assert run_table.grade(lat, 45) == "mid" and run_table.grade(lat, 46) == "bad"
     assert run_table.grade(acc, None) is None and run_table.grade("unknown.key", 1) is None
 
 
-def test_cost_total_is_graded_per_case():
-    assert run_table.grade(run_table.COST_TOTAL_KEY, 0.003) == "good"
-    assert run_table.grade(run_table.COST_TOTAL_KEY, 0.02) == "bad"
+def test_speed_and_cost_have_no_absolute_band():
+    for key in (run_table.LATENCY_KEY, run_table.COST_TOTAL_KEY, run_table.COST_PER_CASE_KEY):
+        assert key not in run_table.THRESHOLDS and run_table.grade(key, 1.0) is None
 
 
-def test_every_table_column_has_a_band_and_the_legend_lists_them_all():
-    keys = {key for _, key, _ in run_table.COLUMNS}
-    missing = {k for k in keys if k != run_table.COST_TOTAL_KEY} - set(run_table.THRESHOLDS)
-    assert not missing, missing
+def test_relative_grade_reads_against_the_baseline_with_a_ten_percent_margin():
+    assert run_table.grade_relative(26, 30) == "good"
+    assert run_table.grade_relative(31, 30) == "mid" and run_table.grade_relative(29, 30) == "mid"
+    assert run_table.grade_relative(33, 30) == "bad"  # exactly +10% counts as worse
+    assert run_table.grade_relative(None, 30) is None and run_table.grade_relative(5, 0) is None
+
+
+def test_baseline_id_is_run_01_for_the_final_runs_and_dev_00_for_tuning():
+    assert run_table.baseline_id("Run-05") == "Run-01"
+    assert run_table.baseline_id("Stk-02") == "Dev-00"
+
+
+def test_every_quality_column_has_a_band_and_the_legend_lists_everything():
+    elsewhere = {run_table.COST_TOTAL_KEY, run_table.LATENCY_KEY, run_table.COST_PER_CASE_KEY}
+    keys = {key for _, key, _ in run_table.COLUMNS} - elsewhere
+    assert keys <= set(run_table.THRESHOLDS), keys - set(run_table.THRESHOLDS)
     rows = run_table.legend_rows()
-    assert len(rows) == len(run_table.THRESHOLDS)
+    assert len(rows) == len(run_table.THRESHOLDS) + 2  # + latency and cost, against the baseline
     first = next(r for r in rows if r["항목"] == "등급 정확")
     assert first["🟢 초록(좋음)"] == "80% 이상" and first["🔴 빨강(부족)"] == "60% 미만"
+    assert any("기준선" in r["항목"] for r in rows)
+
+
+def test_sources_are_listed_with_links():
+    assert run_table.SOURCES and all(url.startswith("https://") for _, url in run_table.SOURCES)

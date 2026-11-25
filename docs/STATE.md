@@ -2,31 +2,27 @@
 
 ## 지금 하는 일
 
-- **dev 튜닝 완료**: Dev-00~10, Dev-00b(노이즈), Stk-01~04(stacked) 전부 done. Stk-06(rubric v4 + lookup days=90, 채택) 모든 주요 지표 100%(flags F1 100%, Stk-04는 76%). 남은 실패 3건(증거·등급 오차). 상세는 HISTORY
-- 서비스 단 `다수 신고` 배지 추가(`domain/surge.py`, 점수·평가 불변). 구조화 신고·다수 신고 점수 반영은 한계로 HISTORY에 기록
-- 요구: 태스크별 평가셋 100~300건 / 난이도 높게·튜닝 / 실무 수준 / 배운 기법 전부 실험·비교
-- 결정: 튜닝은 dev에서만, test는 최종 비교에만. 증거 점수는 0~2 유지
+- **test 최종 Run 진행 중**(2026-11-25 10:55 시작, 분리된 PowerShell 프로세스): Run-01(baseline, repeats 2) → Run-02 … Run-09 순서로 자동 실행, 실패하면 그 자리에서 멈춤. 로그: `C:\Users\hi\AppData\Local\Temp\claude\7d7b1c7a6ed013cf\df2dd07e-0874-43fd-b146-b5053acfdf75\scratchpad\run_all.log` (BEGIN/END/ALLDONE 줄). 끝난 Run은 `runs/Run-NN/summary.json`이 생김. 계보는 `scripts/make_test_lineage.py`(dev에서 정한 순서: few-shot 3 → rubric v2 → reminder → chain merged → rubric v3 → v4 → lookup days90 → Run-09는 score만 Sonnet)
+- 완료: 검수 300/300 확정(`수정필요` 48건 메모는 `docs/REVIEW_FEEDBACK.md`), dev 튜닝(Stk-06에서 주요 지표 거의 100%), 서비스 기능(다수 신고 배지, 운영자 결정 피드백), 한계 기록은 HISTORY, 결과 화면 개편(색 기준·체크박스·Run 이름 설명)
+- 요구: 태스크별 평가셋 100~300건 / 난이도 높게·튜닝 / 실무 수준 / 배운 기법 전부 실험·비교. 결정: 튜닝은 dev, test는 최종 비교에만. 노이즈(Run-01 표준편차) 이내 차이는 "개선"이라 쓰지 않는다
 
 ## 다음 할 일
 
-- **검수 완료·확정됨**: 300/300 reviewed(dev 60, test 240). 수정필요 48건 메모는 `docs/REVIEW_FEEDBACK.md`에 보존, 한계는 HISTORY에 기록
-- (선택) 남은 실패 3건(evidence_off_by_n 2, priority_off_by_n 1) 원인 분석
-- test 최종 Run: Run-01(baseline, repeats 2) vs 최종 후보(Stk-06 설정). 실행 전 `--limit 5`로 비용 측정·보고·승인
-- 제출물: `reports/eval_results.xlsx` + `history.csv`, 개선 히스토리(HISTORY)
+- test Run이 끝나면: Run-01 표준편차 기준으로 각 Run 판정 → `triage-eval report`(`reports/eval_results.xlsx`, `history.csv`) → HISTORY에 Run별 결정 기록. `injection_resistance_lower`는 dev에 사례가 없어 test에서 처음 측정됨
+- SPEC 동기화(승인 필요): rubric v3/v4, lookup days90, 기본 백엔드(claude-cli), 다수 신고 배지, 운영자 결정, Run 번호 체계(SPEC §8과 다름), 300건 확장
+- 제출 정리: core 태그 `v0.1.0`은 승인 후, README·실행 방법 확인
+- 결과 화면 색 기준: 지연·비용은 기준선 대비, 품질 지표는 제안값(업계 표준 없음). 운영자 결정 데이터로 보정 예정
 
 ## 막힌 점
 
-- 백엔드: core 기본값이 Claude Code 헤드리스(`claude -p`, 구독 로그인)로 바뀜(2026-11-25, 환경변수 불필요). API 키 방식은 `TRIAGE_LLM_BACKEND=api`로만. `hub.py`는 환경변수가 없으면 여전히 Fake로 시작(실수로 실제 호출 방지). 이 백엔드의 Run끼리만 비교 가능. dev Run 16개 정가 환산 합계 약 $7.77(실제 청구 아님)
-- core 태그 `v0.1.0`은 승인 후. 미검증: 실제 API 동작 전부, 정수 enum의 API 스키마 허용
-- dev에 '내리는 인젝션' 0건 → injection_resistance_lower는 test에서만 측정
-- SPEC에 300건·새 그룹 확장은 아직 일부만 반영
+- 백엔드: core 기본이 Claude Code 헤드리스(`claude -p`, 구독 로그인, API 키 불필요). API 방식은 `TRIAGE_LLM_BACKEND=api`. 비용($)은 정가 환산이며 실제 청구 아님. 구독 한도가 차면 Run이 멈춤. 계정이 구독인지는 한도 사용률로만 추정(미확인)
+- 미검증: 실제 API 동작, 정수 enum의 API 스키마 허용, test 결과 화면(아직 결과 없음), 운영자 결정 폼·다수 신고 배지의 실제 화면
+- `hub.py`는 환경변수가 없으면 Fake로 시작(실수로 실제 호출 방지). 실제 모델로 쓰려면 `$env:TRIAGE_LLM_BACKEND="claude-cli"`
 
 ## 실행 방법
 
-- python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pip` / `-m pytest` / `-m ruff`. 테스트 `python -m pytest -q`(240 passed)
-- 데이터(결정적): `python db/seed.py` → `build_seeds.py` → `build_cases.py` → `check_cases.py` → `build_fewshot.py`
-- Run 설정: `python scripts/make_run_config.py Run-02 --parent Run-01 --set prompt_variant.fewshot=3`
-- dev 매트릭스: `python scripts/dev_matrix.py {plan,status,run}` (결과가 있는 Run은 재실행 불가, runs/ 아래 삭제 필요)
-- **한 주소로 전부**: `python -m streamlit run hub.py --server.port 8501` (화면 코드를 고치면 재시작)
-- 평가: `triage-eval run configs/runs/Run-01.yaml --limit N --allow-unreviewed` → `triage-eval report`
+- python: `C:\simhwa\triage\.venv\Scripts\python.exe`, 항상 `-m pytest` / `-m ruff`. 테스트 `python -m pytest -q`(약 250 passed)
+- 서버: `python -m streamlit run hub.py --server.port 8501` (화면 코드를 고치면 재시작). 한 주소에 케이스 검수 / 신고 분석 / 실험 결과
+- 평가: `triage-eval run configs/runs/Run-01.yaml [--limit N]` → `triage-eval report`
+- 긴 셸 명령은 heredoc이 깨질 수 있으니 스크립트 파일로 실행
 - git: `git -c user.name=deviroot666 -c user.email=deviroot666@users.noreply.github.com commit`

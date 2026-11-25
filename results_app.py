@@ -42,11 +42,25 @@ def css_for(key: str, value) -> str:
 def render_legend() -> None:
     with st.expander("색깔 기준 (초록 = 좋음 / 노랑 = 보통 / 빨강 = 부족)"):
         st.dataframe(run_table.legend_rows(), hide_index=True, use_container_width=True)
-        st.caption(
-            "이 기준은 표를 읽기 쉽게 하려고 우리가 정한 값이며 운영 기준이 아닙니다. "
-            "기준을 바꾸려면 `scripts/run_table.py`의 THRESHOLDS를 고치면 색과 이 표가 함께 바뀝니다. "
-            "점수가 기준에 가까워도 노이즈(같은 설정을 다시 돌릴 때의 흔들림) 안의 차이는 의미가 작습니다."
+        st.markdown(
+            "**이 기준의 근거** — 업계에 단일 표준은 없습니다. 평가 도구의 흔한 합격선(0.5~0.8)과 "
+            "신고·콘텐츠 검수 분류기가 정밀도를 높게 잡는 관행을 참고해, 이 서비스의 오류 비용을 가정해 "
+            "정한 **제안값**입니다. 점수가 기준에 가까워도 노이즈(같은 설정을 다시 돌릴 때의 흔들림) 안의 "
+            "차이는 의미가 작습니다."
         )
+        st.markdown(
+            "**지연·비용**은 실시간 채팅이 아니라 검토 큐에 쌓는 비동기 처리라 맞는 절대 기준이 없어, "
+            "**기준선(dev는 Dev-00, test는 Run-01)과 비교**해서만 색을 냅니다."
+        )
+        st.markdown(
+            "기준값은 `scripts/run_table.py`의 THRESHOLDS를 고치면 색과 이 표가 함께 바뀝니다. "
+            "운영자 결정 데이터가 쌓이면 기준을 사람의 허용 범위에 맞춰 보정할 계획입니다."
+        )
+        st.markdown(
+            "참고한 자료(검색으로 찾은 것이며 각 문서의 기본값을 직접 검증하지는 않았습니다):"
+        )
+        for title, url in run_table.SOURCES:
+            st.markdown(f"- [{title}]({url})")
 
 
 def pct(value: float | None) -> str:
@@ -327,16 +341,25 @@ def render_raw(runs: list[dict]) -> None:
         }
         formats["지연(초)"] = lambda v: "-" if pd.isna(v) else f"{v:.1f}"
         formats["비용($)"] = lambda v: "-" if pd.isna(v) else f"{v:.3f}"
-        # cost is graded per case but shown as the run total
-        colors["비용($)"] = [
-            css_for(run_table.COST_PER_CASE_KEY, r["flat"].get(run_table.COST_PER_CASE_KEY))
-            for r in runs
-        ]
+        # speed and cost are read against the baseline (cost per case, so repeats do not skew it)
+        by_id = {r["run"]: r for r in runs}
+
+        def relative(run: dict, key: str) -> str:
+            base = by_id.get(run_table.baseline_id(run["run"]))
+            if base is None or base["run"] == run["run"]:
+                return ""
+            level = run_table.grade_relative(run["flat"].get(key), base["flat"].get(key))
+            return BAND_CSS.get(level or "", "")
+
+        colors["지연(초)"] = [relative(r, run_table.LATENCY_KEY) for r in runs]
+        colors["비용($)"] = [relative(r, run_table.COST_PER_CASE_KEY) for r in runs]
         styled = table.style.apply(lambda _: colors, axis=None).format(
             {k: v for k, v in formats.items() if v is not None}
         )
         st.dataframe(styled, use_container_width=True, hide_index=True)
-        st.caption("색: 초록 = 좋음, 노랑 = 보통, 빨강 = 부족. 비용 색은 건당 비용 기준입니다.")
+        st.caption(
+            "색: 초록 = 좋음, 노랑 = 보통, 빨강 = 부족. 지연·비용 색은 기준선(dev는 Dev-00, test는 Run-01) 대비이며 기준선 자체는 색이 없습니다."
+        )
         st.dataframe(run_table.failures(runs), use_container_width=True, hide_index=True)
         pick = st.selectbox(
             "자세히 볼 Run",
