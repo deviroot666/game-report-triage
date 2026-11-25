@@ -2,30 +2,52 @@
 
 게임 유저 신고를 **분류·추출 → DB 조회(Function calling) → 증거 완성도·검토 우선순위 스코어링**해서 운영자의 검토 순서를 정해 주는 서비스와, 그 평가 체계(학원 과제).
 공통 로직은 [`llm-triage-core`](../llm-triage-core)(`triage_core`)를 쓰고, 이 repo에는 게임 운영 도메인만 둔다.
-설계 기준은 [docs/SPEC.md](docs/SPEC.md), 진행 상태는 [docs/STATE.md](docs/STATE.md).
+설계 기준은 [docs/SPEC.md](docs/SPEC.md), 진행 상태는 [docs/STATE.md](docs/STATE.md), 개선 히스토리는 [docs/HISTORY.md](docs/HISTORY.md).
+
+## 제출물
+
+| 산출물 | 위치 |
+|---|---|
+| 동작하는 서비스 | `hub.py` (케이스 검수 / 신고 분석 / 실험 결과 세 화면, 아래 "서비스 실행") |
+| 태스크별 평가 결과(엑셀) | `reports/eval_results.xlsx` (History 시트가 Run 요약, Run마다 PerCase·Failures 시트), `reports/history.csv` |
+| 개선 히스토리 | `docs/HISTORY.md`, 엑셀의 History 시트 |
+
+- 최종 평가는 **test 240건, Run-01~09**(Run-01 baseline, Run-08 최종 후보, Run-09는 채점만 Sonnet인 비용 비교). dev 60건은 튜닝용이라 `Dev-`·`Stk-` Run으로 따로 기록돼 같은 엑셀에 함께 들어 있다.
+- 결과는 **Claude Code 헤드리스(`claude -p`) 백엔드**로 얻었다. 비용 열은 정가 환산값이며 실제 청구가 아니다.
 
 ## 설치
 
 ```powershell
-# 개발: core를 옆 폴더에서 editable로 (core 태그가 생기기 전)
+# 제출용: core를 git 태그(v0.1.0)로 고정
+pip install -r requirements.txt
+
+# 개발: core를 옆 폴더에서 editable로
 pip install -e ../llm-triage-core
 pip install pytest ruff
-
-# 제출용: core를 git 태그로 고정 (태그는 사용자 승인 후 생성)
-pip install -r requirements.txt
 ```
 
-`.env`에 `ANTHROPIC_API_KEY`를 넣는다(`.env.example` 참고). API 없이 돌리려면 `TRIAGE_FAKE_LLM=1`.
+실제 모델 호출은 `claude` CLI 로그인(구독)으로 한다. API 키 방식은 `.env`에 `ANTHROPIC_API_KEY`를 넣고 `TRIAGE_LLM_BACKEND=api`(`.env.example` 참고). 호출 없이 돌리려면 `TRIAGE_FAKE_LLM=1`.
 
-## 실행 (Fake 모드 예)
+## 서비스 실행
 
 ```powershell
-python db/seed.py                      # 더미 DB(db/game.db) + db/scenarios.json
+python db/seed.py                                  # 더미 DB(db/game.db) + db/scenarios.json
+$env:TRIAGE_LLM_BACKEND = "claude-cli"             # 생략하면 Fake(실수로 실제 호출 방지)
+python -m streamlit run hub.py --server.port 8501  # http://localhost:8501
+```
+
+- 신고 분석: 신고문을 붙여넣거나 dev 예시 케이스를 골라 분석하고, 신고 주장과 조회 사실을 구분한 표·점수·권장 조치를 본다. 다수 신고 배지, 운영자 결정 기록도 여기 있다.
+- 실험 결과: Run별 점수·색 기준·단계별 판단. 케이스 검수: 사람 검수 화면.
+
+## 실행 (Fake 모드, 개별 명령)
+
+```powershell
+python db/seed.py
 $env:TRIAGE_FAKE_LLM = "1"
 triage-serve --port 8000               # 백엔드 (127.0.0.1)
 $env:BACKEND_URL = "http://127.0.0.1:8000"
-python -m streamlit run app.py         # 화면
-triage-eval run configs/runs/Run-01.yaml --limit 3 --allow-unreviewed
+python -m streamlit run app.py         # 신고 분석 화면만
+triage-eval run configs/runs/Run-01.yaml --limit 3
 triage-eval report                     # reports/history.csv + eval_results.xlsx
 ```
 
@@ -35,18 +57,18 @@ triage-eval report                     # reports/history.csv + eval_results.xlsx
 
 ```powershell
 $env:TRIAGE_LLM_BACKEND = "claude-cli"
-triage-eval run configs/runs/Run-01.yaml --limit 5 --allow-unreviewed
+triage-eval run configs/runs/Run-01.yaml --limit 5
 ```
 
 - API 키가 환경에 있어도 쓰지 않는다. 비용 열은 API 정가 **환산값**이다(실제 청구 아님).
 - `cache_control`·`effort`를 지정할 수 없고 모델의 사고 토큰이 출력에 포함되며 tool 호출은 JSON 흉내라서, **이 백엔드로 얻은 Run은 API Run과 비교할 수 없다**(Run 기록의 `llm_backend`가 다르면 거부). 제출물에는 어떤 백엔드로 얻은 결과인지 명시한다.
 - 같은 백엔드로 Run-01부터 끝까지 이어가야 parent 비교가 성립한다.
 
-Fake 모드의 점수·유형은 스키마 stub 값이다(배선 확인용). 실제 품질은 API로 돌려야 알 수 있다.
+Fake 모드의 점수·유형은 스키마 stub 값이다(배선 확인용). 실제 품질은 실제 모델로 돌려야 알 수 있다.
 
 ## 평가 데이터
 
-`data/cases.jsonl` 120건(dev 24 / test 96)은 `db/scenarios.json`의 DB 사실에서 `domain/rules.py`로 정답을 계산해 만든다.
+`data/cases.jsonl` 300건(dev 60 / test 240)은 `db/scenarios.json`의 DB 사실에서 `domain/rules.py`로 정답을 계산해 만든다(분포는 SPEC §6.1).
 
 ```powershell
 python db/seed.py; python scripts/build_seeds.py; python scripts/build_cases.py
@@ -54,9 +76,9 @@ python scripts/check_cases.py          # 분포·식별자·인젝션·few-shot 
 python scripts/build_fewshot.py        # dev 케이스에서 few-shot 생성
 ```
 
-- 신고문은 LLM이 아니라 템플릿 작성기가 쓴다(core의 `gen`은 v0.2). **모든 케이스가 `label_status: unreviewed`**이며, 사람이 신고문과 정답 라벨을 대조해 `reviewed`로 바꿔야 test Run을 돌릴 수 있다(`--allow-unreviewed`로만 예외).
-- **사람 검수 도구**: `python scripts/build_review_sheet.py`가 `review/cases_review.xlsx`를 만든다(신고문·정답·점수 근거·점검 포인트가 한 줄, `검수` 칸에 OK/수정필요 드롭다운). 시트를 채워 저장한 뒤 `python scripts/apply_review.py`를 돌리면 OK인 케이스만 `data/review.json`에 지문(신고문+정답의 해시)과 함께 기록되고 `cases.jsonl`의 `label_status`가 `reviewed`로 바뀐다. 신고문이나 정답이 나중에 바뀌면 그 케이스의 검수는 자동으로 무효가 된다.
-- 정답 라벨은 모델이 만들지 않는다. 같은 규칙(`domain/rules.py`)이 라벨 계산·`score_consistency` 지표·rubric_v2에 쓰인다.
+- 신고문은 `scripts/gen_cases.py`가 Claude로 쓴 글(`data/texts.jsonl` 캐시)을 쓰고, 캐시가 없거나 검증에 실패하면 결정적 템플릿 작성기로 대체한다(`text_source`로 구분). 정답은 모델이 만들지 않는다.
+- **사람 검수는 완료**: 300건 모두 `label_status: reviewed`. `수정필요`로 표시된 48건의 메모는 `docs/REVIEW_FEEDBACK.md`에 보존했고, 현재 SPEC 기준으로 정답을 인정했다. 검수 화면은 `hub.py`의 "케이스 검수", 엑셀 방식 도구는 `scripts/build_review_sheet.py` / `apply_review.py`. 신고문이나 정답이 바뀌면 그 케이스의 검수는 자동으로 무효가 된다.
+- 같은 규칙(`domain/rules.py`)이 라벨 계산·`score_consistency` 지표·rubric(v2~v4)에 쓰인다.
 
 ## Run 설정 만들기 (한 변수만 바꾸기)
 
@@ -67,7 +89,7 @@ python scripts/make_run_config.py Run-02 --parent Run-01 --set prompt_variant.fe
 python scripts/make_run_config.py Run-06 --parent Run-05 --set models.score=sonnet
 ```
 
-계획(SPEC §8): fewshot 0→3, rubric v1→v2, cot off→on, context full→selected, models.score haiku→sonnet. 경로가 parent에 없으면(오타) 실패하고, 바뀐 그룹이 2개 이상이거나 0개여도 실패한다(core의 `change_groups` 사용).
+계획(SPEC §8): Run-01 baseline → few-shot 3 → rubric v2 → reminder → chain merged → rubric v3 → v4 → lookup days90 → (Run-09) 채점만 Sonnet. 전체 계보는 `scripts/make_test_lineage.py`. 경로가 parent에 없으면(오타) 실패하고, 바뀐 그룹이 2개 이상이거나 0개여도 실패한다(core의 `change_groups` 사용).
 
 ## 프롬프트 캐시와 정적 prefix 길이
 
@@ -103,6 +125,6 @@ python scripts/make_run_config.py Run-06 --parent Run-05 --set models.score=sonn
 ## 테스트
 
 ```powershell
-python -m pytest -q          # API 호출 없음
+python -m pytest -q          # API 호출 없음 (259 passed)
 python -m ruff check .
 ```
