@@ -16,7 +16,7 @@
 ## 막힌 점
 
 - 백엔드: core 기본이 Claude Code 헤드리스(`claude -p`, 구독 로그인, API 키 불필요). API 방식은 `TRIAGE_LLM_BACKEND=api`. 비용($)은 정가 환산이며 실제 청구 아님. 구독 한도가 차면 Run이 멈춤. 계정이 구독인지는 한도 사용률로만 추정(미확인)
-- 미검증: 실제 API 동작, 정수 enum의 API 스키마 허용, test 결과 화면(아직 결과 없음), 운영자 결정 폼·다수 신고 배지의 실제 화면
+- 미검증: 실제 API 동작, 정수 enum의 API 스키마 허용, 운영자 결정 폼·다수 신고 배지의 실제 화면
 - `hub.py`는 환경변수가 없으면 Fake로 시작(실수로 실제 호출 방지). 실제 모델로 쓰려면 `$env:TRIAGE_LLM_BACKEND="claude-cli"`
 
 ## 실행 방법
