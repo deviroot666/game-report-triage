@@ -85,6 +85,16 @@ def explain_parts(seed: dict) -> tuple[str, str]:
         fact = "대상 유저는 있지만 **그 경기 참가자가 아니다**. 신고와 맞지 않는다."
     else:
         fact = CLAIM_SENTENCE[f["claim"]] + "."
+        if f["primary_category"] == "inappropriate_name":
+            fact += (
+                " 근거는 닉네임의 뜻이 아니라 DB의 **닉네임 자동 필터(nickname_filter) 적중 기록**이다: "
+                + (
+                    "이 경기에 적중 기록이 **있다**"
+                    if f["claim"] == "supported"
+                    else "적중 기록이 **없다**"
+                )
+                + "(더미 닉네임은 모두 평범한 단어라 눈으로는 구분되지 않는다)"
+            )
 
     out = [
         f"##### :{URGENCY[j.priority][0]}-badge[긴급도 {URGENCY[j.priority][1]}] "

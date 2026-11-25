@@ -31,7 +31,7 @@ triage-eval report                     # reports/history.csv + eval_results.xlsx
 
 ### API 키 없이 실제 모델로 (Claude Code CLI 백엔드)
 
-`claude` CLI로 로그인돼 있으면 구독 한도로 실제 Claude를 부를 수 있다(core의 `TRIAGE_LLM_BACKEND=claude-cli`, 한계는 core SPEC §3.1).
+`claude` CLI로 로그인돼 있으면 구독 한도로 실제 Claude를 부를 수 있다(core의 기본 백엔드, 한계는 core SPEC §3.1).
 
 ```powershell
 $env:TRIAGE_LLM_BACKEND = "claude-cli"

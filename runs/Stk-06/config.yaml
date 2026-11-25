@@ -1,0 +1,44 @@
+run_id: Stk-06
+parent: Stk-05
+changed: lookup
+description: 'lookup: get_report_history days=90 명시'
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  effort: null
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+prompt_variant:
+  chain: merged
+  context: full
+  cot: false
+  fewshot: 3
+  reminder: true
+  rubric: v4
+  structured_mode: native
+  lookup: days90
+dataset:
+  split: dev
+concurrency: 6
+repeats: 1
+changed_actual:
+- prompt_variant.lookup
+warnings: []
+date: '2026-11-25T00:18:28+00:00'
+core_version: 0.1.0.dev0
+git_commit: 41fc7e76825914d67e1400005396cfbb8f868a1e
+prompt_hashes:
+  extract: 2a36a5c3ad96
+  lookup: 35b94bc82e86
+  score: 91f0c86c118b
+dataset_hash: ee66b85fec35f8d6defc15583a4e91dbb7dde8f556213c66a7074a462088692c
+limit: null
+allow_multi: false
+llm_backend: claude-cli

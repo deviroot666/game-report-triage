@@ -113,11 +113,14 @@ class MergedStep(LLMStep):
         return output, trace
 
 
-def _lookup_step(p: Path, models: dict) -> ToolStep:
+def _lookup_step(p: Path, models: dict, run_vars: dict | None = None) -> ToolStep:
+    system = [p / "lookup" / "system.md"]
+    if (run_vars or {}).get("lookup") == "days90":  # prompt_variant.lookup (default: none)
+        system.append(p / "lookup" / "days90.md")
     return ToolStep(
         name="lookup",
         model=models["lookup"],
-        system=[p / "lookup" / "system.md"],
+        system=system,
         user_template=p / "lookup" / "user.md",
         tools=registry,
         max_tool_rounds=3,
@@ -155,7 +158,7 @@ def build_chain(
     """
     models = {**DEFAULT_MODELS, **(model_overrides or {})}
     p = Path(prompts_dir)
-    lookup, score = _lookup_step(p, models), _score_step(p, models)
+    lookup, score = _lookup_step(p, models, run_vars), _score_step(p, models)
     if (run_vars or {}).get("chain", "split") == "merged":
         analyze = MergedStep(
             name="extract",

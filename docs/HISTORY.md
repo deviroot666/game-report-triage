@@ -1,3 +1,13 @@
+## 2026-11-25 · lookup days=90 — Stk-06 (dev 60건, 기본 백엔드 claude-cli, 반복 1)
+- 배경: Stk-05에서 남은 flags 실패 2건(G-176·177 possible_retaliation 누락)의 원인은 lookup이 `get_report_history`를 `days=30`으로 불러 90일 내 기각 이력이 안 보인 것. Stk-05의 days 사용 분포: 30일 28회·90일 3회·365일 1회·미지정 15회
+- 변경(한 변수): `prompt_variant.lookup` 없음 → `days90`. `prompts/lookup/days90.md`("항상 days=90")를 lookup 시스템 프롬프트에 덧붙인다(`domain/chain._lookup_step`). 키가 없는 기존 Run은 동작 불변
+- 결과(Stk-05 → Stk-06): flags F1 92% → **100%**, 보복 누락 2건 해소, days 사용 47회 모두 90. 나머지 지표 100% 유지. 증거 정확·등급 정확 개수는 같음(증거 47/49, 등급 48/49), 지연 26.0s → 24.6s, 비용 $0.197 → $0.189(정가 환산)
+- 판단: **채택**(원인이 명확하고 호출 인자가 전부 바뀐 것을 확인). 단 지연·비용 차이는 노이즈 범위라 개선으로 쓰지 않는다
+- 남은 실패 3건: evidence_off_by_n 2, priority_off_by_n 1(claimed_only 등, 원인 미분석)
+- 부수 변경: core 기본 백엔드를 Claude Code 헤드리스(`claude -p`)로 변경(사용자 요청). API 키 방식은 `TRIAGE_LLM_BACKEND=api`. 이 Run은 환경변수 없이 기본값으로 실행(`llm_backend: claude-cli`로 기록, parent와 동일 백엔드). 검수 화면에 닉네임 필터 근거 문장 추가(표시만)
+- 한계: dev 60건에서 튜닝, 반복 1회. 일반화는 test에서만 확인
+- 다음: 검수 확정 후 test 최종 Run(Run-01 baseline vs Stk-06 설정)
+
 ## 2026-11-25 · rubric v4 (flags 판정 기준) — Stk-05 (dev 60건, CLI 백엔드, 반복 1)
 - 배경: Stk-04의 남은 실패는 flags 7건(근거 없는 prompt_injection 4, target_not_in_match 오탐 1, possible_retaliation 누락 2). 확신·감정 섞인 신고문("100% 핵임", "빨리 제재해줘")을 인젝션으로 오인하는 것이 최다
 - 변경(한 변수): `rubric` v3 → v4. v4 = v3 + "flags 판정 기준" 섹션(`domain/rubric.render_flag_criteria`, `scripts/build_rubric.py`가 `prompts/score/rubric_v4.md` 생성). 인젝션은 **시스템(AI)에게 하는 지시**일 때만, 감정·확신 표현·운영자 대상 평범한 요청은 아님 / target_not_in_match는 대상·경기 조회가 둘 다 성공했을 때만 / retaliation은 reporter_id 일치 + dismissed 2건 이상만 센다

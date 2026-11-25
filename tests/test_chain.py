@@ -437,3 +437,11 @@ def test_rubric_v4_file_matches_the_rules_and_adds_only_the_flag_criteria():
     assert v3 in on_disk.replace(render_flag_criteria() + "\n", "")  # v4 = v3 + one section
     for needle in ("이 분석 시스템", "인젝션이 아니다", "found=true", "reporter_id"):
         assert needle in on_disk and needle not in v3
+
+
+def test_lookup_days90_variant_adds_one_system_block_and_default_is_unchanged():
+    base = build_chain(RUN_VARS).steps[2]
+    variant = build_chain({**RUN_VARS, "lookup": "days90"}).steps[2]
+    assert len(variant.system) == len(base.system) + 1
+    assert variant.system[-1].name == "days90.md" and variant.system[:-1] == base.system
+    assert "days=90" in variant.system[-1].read_text(encoding="utf-8")
