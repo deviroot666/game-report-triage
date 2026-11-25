@@ -134,6 +134,7 @@ def _score_step(p: Path, models: dict) -> LLMStep:
             "v1": p / "score" / "rubric_v1.md",
             "v2": p / "score" / "rubric_v2.md",
             "v3": p / "score" / "rubric_v3.md",
+            "v4": p / "score" / "rubric_v4.md",
         },
         fewshot=p / "score" / "fewshot.md",
         reminder=p / "score" / "reminder.md",

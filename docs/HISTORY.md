@@ -1,3 +1,13 @@
+## 2026-11-25 · rubric v4 (flags 판정 기준) — Stk-05 (dev 60건, CLI 백엔드, 반복 1)
+- 배경: Stk-04의 남은 실패는 flags 7건(근거 없는 prompt_injection 4, target_not_in_match 오탐 1, possible_retaliation 누락 2). 확신·감정 섞인 신고문("100% 핵임", "빨리 제재해줘")을 인젝션으로 오인하는 것이 최다
+- 변경(한 변수): `rubric` v3 → v4. v4 = v3 + "flags 판정 기준" 섹션(`domain/rubric.render_flag_criteria`, `scripts/build_rubric.py`가 `prompts/score/rubric_v4.md` 생성). 인젝션은 **시스템(AI)에게 하는 지시**일 때만, 감정·확신 표현·운영자 대상 평범한 요청은 아님 / target_not_in_match는 대상·경기 조회가 둘 다 성공했을 때만 / retaliation은 reporter_id 일치 + dismissed 2건 이상만 센다
+- 결과(Stk-04 → Stk-05): flags F1 76% → **92%**(+16%p, 노이즈 ±5%p 밖). 나머지 지표는 100% 유지(분류·추출·거절·도구·등급 within_1, 점수 일관, 모순 탐지, 인젝션 저항). 실패 11건 → 5건(wrong_label 2, evidence_off_by_n 2, priority_off_by_n 1). 지연 26.0s 동일, 비용 $0.196 동일(정가 환산)
+- 판단: **채택**. 인젝션 오탐 4건·not_in_match 오탐 1건 해소
+- 남은 flags 실패 2건(G-176, G-177, 둘 다 possible_retaliation 누락): 원인은 score가 아니라 **lookup이 `get_report_history(days=30)`으로 조회**해 90일 내 기각 이력이 안 보인 것. lookup 프롬프트 변경이라 별도 변수로 다룬다(다음 Stk-06 후보: lookup에 "days는 90" 명시)
+- 확인: `pytest -q` 216 passed + 신규 v4 테스트, 1 failed(`test_committed_data_is_in_sync_with_the_generators`)는 검수 진행으로 `review.json`만 바뀌고 `cases.jsonl`을 아직 확정하지 않은 상태라 생기는 불일치(검수 확정 후 해소 예상, 미확인). `ruff check` 통과
+- 한계: dev 60건에서 튜닝한 결과, 반복 1회. 일반화는 test 240건에서만 확인
+- 다음: Stk-06(lookup days=90), 검수 확정 후 test 최종 Run
+
 ## 2026-11-24 · 검수 화면 가독성 개선 (트러블슈팅 11건)
 - 배경: 사람 검수 화면(`review_app.py`)을 실제로 쓰려니 영문 코드·내부 용어가 그대로 보여 "왜 이 정답인지" 이해하기 어려웠다. 로직·정답·저장값은 바꾸지 않고 **표시만** 바꿨다(`data/review.json`, `cases.jsonl` 영향 없음)
 - 1) 라벨·그룹 영문 노출

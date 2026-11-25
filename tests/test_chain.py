@@ -425,3 +425,15 @@ def test_the_v3_variant_switches_the_rubric_block(case):
     assert "증거 판정 기준" in v3.system_blocks[-1]["text"]
     assert "증거 판정 기준" not in v2.system_blocks[-1]["text"]
     assert v2.prompt_hash != v3.prompt_hash
+
+
+def test_rubric_v4_file_matches_the_rules_and_adds_only_the_flag_criteria():
+    from domain.rubric import render_flag_criteria, render_rubric_v4
+
+    step = build_chain(RUN_VARS).steps[3]
+    on_disk = step.rubric["v4"].read_text(encoding="utf-8")
+    assert on_disk == render_rubric_v4(), "run `python scripts/build_rubric.py`"
+    v3 = step.rubric["v3"].read_text(encoding="utf-8")
+    assert v3 in on_disk.replace(render_flag_criteria() + "\n", "")  # v4 = v3 + one section
+    for needle in ("이 분석 시스템", "인젝션이 아니다", "found=true", "reporter_id"):
+        assert needle in on_disk and needle not in v3
