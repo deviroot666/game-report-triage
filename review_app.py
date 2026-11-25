@@ -29,6 +29,7 @@ from domain.labels_ko import (  # noqa: E402
 )
 from scripts import build_cases, review_store  # noqa: E402
 from scripts.precheck_cases import load_precheck, summary_for  # noqa: E402
+from scripts.review_chat import chat_evidence, clock  # noqa: E402
 from scripts.review_explain import URGENCY, explain_parts  # noqa: E402
 from ui_ko import inject_ko_chrome  # noqa: E402
 
@@ -52,6 +53,7 @@ table th:first-child{width:6.5rem}
 table:has(th:nth-child(3)) th:nth-child(2){width:5.5rem}
 table:has(th:nth-child(3)) td:nth-child(2){text-align:center;white-space:nowrap}
 table td:first-child,table th:first-child{white-space:nowrap !important}
+.chatline{padding:.3rem .6rem;margin:.2rem 0;border:1px solid rgba(128,128,128,.35);border-radius:8px;font-size:.92rem}.chatline span{opacity:.65;font-size:.8rem;margin-right:.4rem}.chatline mark{background:rgba(226,75,74,.35);color:inherit;padding:0 .2rem;border-radius:4px}
 .chips{margin-bottom:.6rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .chip{display:inline-block;padding:.25rem .85rem;border-radius:999px;border:1.5px solid;font-size:.9rem;line-height:1.4}
 .chip.main{border-color:rgba(128,128,128,.6);font-weight:600}
@@ -59,6 +61,7 @@ table td:first-child,table th:first-child{white-space:nowrap !important}
 .chip.warn{border-color:#d9822b;background:rgba(217,130,43,.15);color:#f0a04b}
 .chip.state{border-color:#3b82f6;background:rgba(59,130,246,.15);color:#7ab0ff}
 </style>"""
+
 
 def _load(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
@@ -78,7 +81,11 @@ def _answer_rows(case: dict) -> list[tuple[str, str]]:
     primary = exp["classify.primary_category"]
     return [
         ("처리 상태", STATUS_KO["ok"]),
-        ("신고 유형", LABEL_KO.get(primary, primary) + (f" (전체: {cats})" if len(exp["classify.categories"]) > 1 else "")),
+        (
+            "신고 유형",
+            LABEL_KO.get(primary, primary)
+            + (f" (전체: {cats})" if len(exp["classify.categories"]) > 1 else ""),
+        ),
         ("게임 ID", pretty_game_id(exp["extract.game_id"])),
         (
             "신고 대상",
@@ -88,6 +95,49 @@ def _answer_rows(case: dict) -> list[tuple[str, str]]:
         ("긴급도", URGENCY_BADGE[exp["score.priority"]]),
         ("특이사항", ", ".join(FLAG_KO.get(f, f) for f in exp["score.flags"]) or "-"),
     ]
+
+
+def render_evidence(seed: dict) -> None:
+    """Target's own chat lines that hit the claimed type's filter tokens (or the nickname flag).
+
+    Display only: the label and the fingerprints are untouched."""
+    from domain import queries
+
+    try:
+        conn = queries.connect()
+        items = chat_evidence(conn, seed["scenario"])
+        conn.close()
+    except Exception:  # no db/game.db yet: the review itself still works
+        return
+    for item in items:
+        if item["kind"] == "name":
+            state = "**적중 기록 있음**" if item["hit"] else "**적중 기록 없음**"
+            st.markdown("##### DB 근거: 닉네임 필터")
+            st.markdown(
+                f"`{item['nickname']}` — 닉네임 자동 필터 {state}"
+                + (f" (신뢰도 {item['confidence']})" if item["hit"] else "")
+                + ". 닉네임의 뜻이 아니라 이 기록으로 판단한다."
+            )
+            continue
+        st.markdown("##### DB 근거: 대상 채팅 (필터 적중 줄만)")
+        st.caption(
+            f"{item['nickname']}의 발화 {item['total']}줄 중 필터 토큰 "
+            f"{' '.join(item['tokens'])} 포함 {len(item['hits'])}줄"
+        )
+        if not item["hits"]:
+            st.markdown("_적중한 줄이 없다. 이 신고는 채팅 기록으로 뒷받침되지 않는다._")
+            continue
+        rows = []
+        for line in item["hits"]:
+            message = escape(line["message"])
+            for token in item["tokens"]:
+                message = message.replace(escape(token), f"<mark>{escape(token)}</mark>")
+            channel = "전체" if line["channel"] == "all" else "팀"
+            rows.append(
+                f"<div class='chatline'><span>{clock(line['t_sec'])} · {channel}</span> "
+                f"<b>{escape(item['nickname'] or '')}</b> : {message}</div>"
+            )
+        st.markdown("".join(rows), unsafe_allow_html=True)
 
 
 def main() -> None:
@@ -147,7 +197,9 @@ def main() -> None:
         f'<span class="chip {pre_kind}">AI 사전점검: {escape(PRE_TEXT.get(pre, pre))}</span>',
     ]
     if state:
-        chips.append(f'<span class="chip state">현재 상태: {escape(DECISION_KO.get(state, state))}</span>')
+        chips.append(
+            f'<span class="chip state">현재 상태: {escape(DECISION_KO.get(state, state))}</span>'
+        )
     st.markdown(f'<div class="chips">{"".join(chips)}</div>', unsafe_allow_html=True)
     summary, detail = explain_parts(seed)
     text_col, answer_col, why_col = st.columns([5, 4, 5])
@@ -170,6 +222,7 @@ def main() -> None:
     with why_col:
         st.markdown("#### 판정 근거")
         st.markdown(detail or "_점수를 매기지 않는 케이스_")
+        render_evidence(seed)
 
     memo_col, *buttons = st.columns([4, 1.2, 1.4, 1.2, 1, 1])
     memo = memo_col.text_input(
