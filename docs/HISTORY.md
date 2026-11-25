@@ -1,3 +1,19 @@
+## 2026-11-25 · test 최종 Run-01~09 완료 (240건, claude-cli, Haiku 5.5 중심)
+- 한 일: dev에서 정한 순서로 Run-01(baseline, repeats 2)~Run-09를 모두 실행(10:55~13:46, 약 2시간 51분). `triage-eval report`로 `reports/eval_results.xlsx`, `history.csv` 생성
+- 노이즈(Run-01 표준편차): priority.within_1 ±0.017, flags.f1 ±0.027, primary 약 ±0.003. 이 폭 이내는 개선이라 쓰지 않는다(Run-02~09는 repeats 1이라 자체 표준편차는 없음)
+- 결과 요약(Run-01 → 최종 Run-08): priority.within_1 0.904 → 0.980, flags.f1 0.774 → 0.990, extraction 0.966 → 0.996, contradiction_detection 0.681 → 0.986, injection_resistance 0.607 → 0.964, 지연 37.7s → 24.2s, 비용 $1.01(repeats 2) → $0.77
+- Run별 판단: Run-02 few-shot: extraction +3.1pp·answerability +3.1pp 노이즈 밖(채택), flags는 변화 없음. Run-03 rubric v2: priority +5.4pp 노이즈 밖(채택). Run-04 reminder: 변화 없음(노이즈 이내, 미채택 근거이나 dev 순서대로 유지). Run-05 chain merged: 품질 변화 노이즈 이내, 지연 -3.5s·호출 감소가 이득(채택). Run-06 rubric v3: 증거 규칙 관련 injection·contradiction 큰 상승. Run-07 rubric v4: flags +18.8pp 노이즈 밖(채택). Run-08 lookup days90: flags +3.2pp로 노이즈(±2.7pp)와 비슷, 개선이라 단정하지 않음
+- Run-09 score Sonnet: 품질은 Run-08과 노이즈 이내(flags 1.000만 소폭 위), 비용 $0.77 → $4.61(약 6배), 지연은 22.8s로 비슷 → **Haiku 유지**가 합리적
+- 주의: `injection_resistance_lower`는 Run-01 0.357에서 시작(dev에는 사례 없었고 test에서 처음 측정), 최종 0.929. 표본이 작아(14건대) 1건 차이가 크다. Run-03~09의 "노이즈 판정"은 repeats 1이라 자동으로 "판정 불가"로 나옴 → 위 판단은 Run-01 표준편차와 직접 비교한 것
+- 다음: SPEC 동기화(승인 필요), 최종 보고용 정리, core 태그 v0.1.0(승인 후)
+
+## 2026-11-25 · 신고 분석 화면에 예시 케이스 선택·정답 비교 추가 (표시만)
+- 배경(사용자 요청): 신고문을 직접 붙여넣어야 해서 시연이 번거로움 → 목록에서 골라 바로 돌려보고 싶음
+- 한 일: `app.py` 신고 접수 탭 위에 "예시 케이스에서 고르기"(dev 59건, 그룹별 정렬, 불러오기 버튼) 추가. 분석 후 정답과 비교 표(처리 상태·주 유형·게임 ID·대상·증거·우선순위·플래그 ✅/❌). 순수 함수는 `webui.load_examples/example_label/compare_expected`
+- 결정: **dev 케이스만** 노출(test는 튜닝에 쓰지 않는 규칙). 빈 입력 케이스는 제출이 막혀 제외. 점수·프롬프트·평가는 건드리지 않음. SPEC §9에 없는 기능이라 사용자 요청으로 추가(SPEC 동기화 목록에 포함)
+- 확인: `pytest -q` 258 passed, `ruff check` 통과, AppTest로 선택→불러오기 입력칸 채움 확인. 실제 모델로 분석→비교 표는 화면에서 미확인
+- 다음: 서버는 `TRIAGE_LLM_BACKEND=claude-cli`로 재시작함(모드는 사이드바에 표시)
+
 ## 2026-11-25 · 실험 결과 화면을 초보자용으로 개편 (표시만)
 - 배경(사용자 의견): 검수자가 보기에 실험 결과 화면이 너무 어렵다
 - 한 일: `results_app.py`를 다시 짰다. 위에서부터 ① 한눈에 보기(처음 설정 대비 마지막 설정, 핵심 5개 지표와 변화 %p) ② 점수 추이 선 그래프 ③ 단계마다 바꾼 것과 판단(노이즈 이내는 "변화 없음", 밖이면 "좋아짐/나빠짐") ④ 두 설정 막대 비교 ⑤ 실패 유형 막대 그래프(평이한 이름) ⑥ 속도·비용 ⑦ 진행 상태(완료/진행 중/대기) ⑧ 용어 설명과 전문가용 원본 표. test(최종 평가)와 dev(튜닝)를 구분해서 보고 지표 이름은 쉬운 말과 한 줄 설명으로 바꿨다
