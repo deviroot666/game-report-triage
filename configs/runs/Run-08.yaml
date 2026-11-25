@@ -1,0 +1,31 @@
+# Run-08: parent Run-07, one variable group changed (prompt_variant.lookup)
+run_id: Run-08
+parent: Run-07
+changed: prompt_variant.lookup
+description: + lookup days=90 (최종 후보)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 3
+  cot: false
+  rubric: v4
+  context: full
+  reminder: true
+  structured_mode: native
+  chain: merged
+  lookup: days90
+dataset:
+  split: test
+concurrency: 8
+repeats: 2

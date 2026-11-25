@@ -1,0 +1,31 @@
+# Run-09: parent Run-08, one variable group changed (models.score)
+run_id: Run-09
+parent: Run-08
+changed: models.score
+description: score 모델 haiku → sonnet
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: sonnet
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 3
+  cot: false
+  rubric: v4
+  context: full
+  reminder: true
+  structured_mode: native
+  chain: merged
+  lookup: days90
+dataset:
+  split: test
+concurrency: 8
+repeats: 1

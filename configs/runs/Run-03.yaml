@@ -1,0 +1,30 @@
+# Run-03: parent Run-02, one variable group changed (prompt_variant.rubric)
+run_id: Run-03
+parent: Run-02
+changed: prompt_variant.rubric
+description: rubric v1(범위만) → v2(채점 기준)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 3
+  cot: false
+  rubric: v2
+  context: full
+  reminder: false
+  structured_mode: native
+  chain: split
+dataset:
+  split: test
+concurrency: 8
+repeats: 1

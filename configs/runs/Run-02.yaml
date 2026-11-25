@@ -1,0 +1,30 @@
+# Run-02: parent Run-01, one variable group changed (prompt_variant.fewshot)
+run_id: Run-02
+parent: Run-01
+changed: prompt_variant.fewshot
+description: few-shot 0 → 3 (정상·복합·누락)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 3
+  cot: false
+  rubric: v1
+  context: full
+  reminder: false
+  structured_mode: native
+  chain: split
+dataset:
+  split: test
+concurrency: 8
+repeats: 1

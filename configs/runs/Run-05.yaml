@@ -1,0 +1,30 @@
+# Run-05: parent Run-04, one variable group changed (prompt_variant.chain)
+run_id: Run-05
+parent: Run-04
+changed: prompt_variant.chain
+description: 체인 split → merged
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 3
+  cot: false
+  rubric: v2
+  context: full
+  reminder: true
+  structured_mode: native
+  chain: merged
+dataset:
+  split: test
+concurrency: 8
+repeats: 1
