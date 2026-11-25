@@ -1,0 +1,43 @@
+run_id: Run-01
+parent: null
+changed: null
+description: 'baseline: all haiku, few-shot 0, rubric v1, CoT off, full context'
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 0
+  cot: false
+  rubric: v1
+  context: full
+  reminder: false
+  structured_mode: native
+  chain: split
+dataset:
+  split: test
+concurrency: 8
+repeats: 2
+changed_actual: []
+warnings: []
+date: '2026-11-25T01:55:15+00:00'
+core_version: 0.1.0.dev0
+git_commit: 99a2f0f7d66e29981a94f3d3299fa4ec81d92c6c
+prompt_hashes:
+  classify: b94577fa017f
+  extract: 90f57cc748cd
+  lookup: bc5fb7b93c8c
+  score: ee74c83b8764
+dataset_hash: 1e60d8ad449bd2414b54042457422072a9b6f205acdeb6d6d36e9adb5fe0a4d7
+limit: null
+allow_multi: false
+llm_backend: claude-cli

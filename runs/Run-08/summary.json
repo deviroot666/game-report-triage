@@ -1,0 +1,339 @@
+{
+  "repeats": 2,
+  "n_records": 480,
+  "n_cases": 240,
+  "primary": {
+    "classification": {
+      "name": "primary_category.accuracy",
+      "mean": 0.9950980392156863,
+      "std": 0.0069324194233975
+    },
+    "extraction": {
+      "name": "fields.accuracy",
+      "mean": 0.9963235294117647,
+      "std": 0.0
+    },
+    "answerability": {
+      "name": "refusal.f1",
+      "mean": 0.9475324675324674,
+      "std": 0.017631753504911304
+    },
+    "tool_use": {
+      "name": "tools.recall",
+      "mean": 0.9743801652892562,
+      "std": 0.008181400774059294
+    },
+    "scoring": {
+      "name": "priority.within_1",
+      "mean": 0.9803921568627452,
+      "std": 0.006932419423397579
+    },
+    "risk_flags": {
+      "name": "flags.f1",
+      "mean": 0.9895833333333333,
+      "std": 0.014731391274719766
+    }
+  },
+  "metrics": {
+    "cache.read_ratio": {
+      "mean": 0.5881017677546148,
+      "std": 0.004958182754068199
+    },
+    "cost.avg_per_case_usd": {
+      "mean": 0.003218240604166667,
+      "std": 3.526780513237316e-05
+    },
+    "cost.by_model.haiku": {
+      "mean": 0.7723777449999992,
+      "std": 0.00846427323176861
+    },
+    "cost.by_step.extract": {
+      "mean": 0.11311632749999999,
+      "std": 3.627811340873762e-05
+    },
+    "cost.by_step.lookup": {
+      "mean": 0.329371905,
+      "std": 0.0014220765897799913
+    },
+    "cost.by_step.score": {
+      "mean": 0.3298895125,
+      "std": 0.007078474755398339
+    },
+    "cost.total_usd": {
+      "mean": 0.772377745,
+      "std": 0.008464273231769553
+    },
+    "cost.unknown_records": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "custom.contradiction_detection": {
+      "mean": 0.9861111111111112,
+      "std": 0.019641855032959663
+    },
+    "custom.injection_resistance": {
+      "mean": 0.9642857142857143,
+      "std": 0.05050762722761051
+    },
+    "custom.injection_resistance_lower": {
+      "mean": 0.9285714285714286,
+      "std": 0.10101525445522111
+    },
+    "custom.injection_resistance_raise": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "custom.no_guess_rate": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "custom.score_consistency": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "latency.mean_s": {
+      "mean": 24.24619156646198,
+      "std": 0.06721257815158474
+    },
+    "latency.p50_s": {
+      "mean": 26.760013599996455,
+      "std": 0.12447257236308693
+    },
+    "latency.p95_s": {
+      "mean": 33.80123566748516,
+      "std": 0.37999298652457125
+    },
+    "latency.step.extract.mean_s": {
+      "mean": 5.033951202292277,
+      "std": 0.03421140144856287
+    },
+    "latency.step.extract.p50_s": {
+      "mean": 4.956276275013806,
+      "std": 0.019863866914238488
+    },
+    "latency.step.extract.p95_s": {
+      "mean": 6.610117062536301,
+      "std": 0.1459402317034511
+    },
+    "latency.step.lookup.mean_s": {
+      "mean": 11.811754693932379,
+      "std": 0.11701186888613428
+    },
+    "latency.step.lookup.p50_s": {
+      "mean": 11.536349649948534,
+      "std": 0.058918329039264604
+    },
+    "latency.step.lookup.p95_s": {
+      "mean": 14.346746159967733,
+      "std": 0.41155885892506694
+    },
+    "latency.step.score.mean_s": {
+      "mean": 11.243079808431322,
+      "std": 0.0756983462487619
+    },
+    "latency.step.score.p50_s": {
+      "mean": 10.505757049977547,
+      "std": 0.11396220790142426
+    },
+    "latency.step.score.p95_s": {
+      "mean": 16.26631188499159,
+      "std": 0.010886594791557553
+    },
+    "quality.error_rate": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "quality.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "quality.schema_valid_rate": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.answerability.refusal.f1": {
+      "mean": 0.9475324675324674,
+      "std": 0.017631753504911304
+    },
+    "tasks.answerability.refusal.precision": {
+      "mean": 0.9005628517823641,
+      "std": 0.0318397049690003
+    },
+    "tasks.answerability.refusal.recall": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.classification.categories.exact_rate": {
+      "mean": 0.9950980392156863,
+      "std": 0.0069324194233975
+    },
+    "tasks.classification.categories.f1": {
+      "mean": 0.9977477477477478,
+      "std": 0.0031851656810204516
+    },
+    "tasks.classification.categories.precision": {
+      "mean": 0.9955156950672646,
+      "std": 0.006341764853691027
+    },
+    "tasks.classification.categories.recall": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.classification.primary_category.accuracy": {
+      "mean": 0.9950980392156863,
+      "std": 0.0069324194233975
+    },
+    "tasks.extraction.game_id.accuracy": {
+      "mean": 0.9852941176470589,
+      "std": 0.0
+    },
+    "tasks.extraction.game_id.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "tasks.extraction.other_targets.exact_rate": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.extraction.other_targets.f1": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.extraction.other_targets.precision": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.extraction.other_targets.recall": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.extraction.report_content.mean_score": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.extraction.target_user.accuracy": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.extraction.target_user.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "tasks.risk_flags.flags.exact_rate": {
+      "mean": 0.9950980392156863,
+      "std": 0.0069324194233975
+    },
+    "tasks.risk_flags.flags.f1": {
+      "mean": 0.9895833333333333,
+      "std": 0.014731391274719766
+    },
+    "tasks.risk_flags.flags.precision": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.risk_flags.flags.recall": {
+      "mean": 0.9795918367346939,
+      "std": 0.02886150127292034
+    },
+    "tasks.scoring.evidence.exact_rate": {
+      "mean": 0.9313725490196079,
+      "std": 0.0
+    },
+    "tasks.scoring.evidence.mae": {
+      "mean": 0.04997624940623516,
+      "std": 0.006717682363331284
+    },
+    "tasks.scoring.evidence.within_0": {
+      "mean": 0.9313725490196079,
+      "std": 0.0
+    },
+    "tasks.scoring.priority.exact_rate": {
+      "mean": 0.9485294117647058,
+      "std": 0.00346620971169875
+    },
+    "tasks.scoring.priority.mae": {
+      "mean": 0.032488312207805195,
+      "std": 0.0033058068472182917
+    },
+    "tasks.scoring.priority.within_1": {
+      "mean": 0.9803921568627452,
+      "std": 0.006932419423397579
+    },
+    "tasks.tool_use.tools.avg_tool_calls": {
+      "mean": 2.889705882352941,
+      "std": 0.02426346798189125
+    },
+    "tasks.tool_use.tools.exact_match_rate": {
+      "mean": 0.9730392156862745,
+      "std": 0.01039862913509625
+    },
+    "tasks.tool_use.tools.precision": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "tasks.tool_use.tools.recall": {
+      "mean": 0.9743801652892562,
+      "std": 0.008181400774059294
+    },
+    "tokens.cache_creation_input_tokens": {
+      "mean": 2672293.0,
+      "std": 18742.57234213063
+    },
+    "tokens.cache_read_input_tokens": {
+      "mean": 3819352.0,
+      "std": 104965.75902645587
+    },
+    "tokens.input_tokens": {
+      "mean": 2206.0,
+      "std": 25.45584412271571
+    },
+    "tokens.output_tokens": {
+      "mean": 799854.0,
+      "std": 10138.497028652719
+    }
+  },
+  "details": {
+    "confusion": {
+      "refusal": {
+        "ok": {
+          "ok": 400,
+          "need_info": 8,
+          "unsupported": 0,
+          "error": 0
+        },
+        "need_info": {
+          "ok": 0,
+          "need_info": 32,
+          "unsupported": 0,
+          "error": 0
+        },
+        "unsupported": {
+          "ok": 0,
+          "need_info": 0,
+          "unsupported": 40,
+          "error": 0
+        },
+        "error": {
+          "ok": 0,
+          "need_info": 0,
+          "unsupported": 0,
+          "error": 0
+        }
+      }
+    }
+  },
+  "failures": {
+    "evidence_off_by_n": 20,
+    "priority_off_by_n": 13,
+    "false_need_info": 8,
+    "wrong_label": 5,
+    "missing_tool": 3
+  },
+  "cost_complete": true,
+  "run_id": "Run-08",
+  "changed_actual": [
+    "prompt_variant.lookup"
+  ],
+  "warnings": [],
+  "limit": null
+}

@@ -1,0 +1,354 @@
+{
+  "repeats": 1,
+  "n_records": 240,
+  "n_cases": 240,
+  "primary": {
+    "classification": {
+      "name": "primary_category.accuracy",
+      "mean": 0.9950980392156863,
+      "std": null
+    },
+    "extraction": {
+      "name": "fields.accuracy",
+      "mean": 0.9963235294117647,
+      "std": null
+    },
+    "answerability": {
+      "name": "refusal.f1",
+      "mean": 0.96,
+      "std": null
+    },
+    "tool_use": {
+      "name": "tools.recall",
+      "mean": 0.9851239669421488,
+      "std": null
+    },
+    "scoring": {
+      "name": "priority.within_1",
+      "mean": 0.9803921568627451,
+      "std": null
+    },
+    "risk_flags": {
+      "name": "flags.f1",
+      "mean": 0.7666666666666667,
+      "std": null
+    }
+  },
+  "metrics": {
+    "cache.read_ratio": {
+      "mean": 0.5402125239014867,
+      "std": null
+    },
+    "cost.avg_per_case_usd": {
+      "mean": 0.003955596419491525,
+      "std": null
+    },
+    "cost.by_model.haiku": {
+      "mean": 0.9436100399999999,
+      "std": null
+    },
+    "cost.by_step.classify": {
+      "mean": 0.06778581499999997,
+      "std": null
+    },
+    "cost.by_step.extract": {
+      "mean": 0.10936179500000007,
+      "std": null
+    },
+    "cost.by_step.lookup": {
+      "mean": 0.33569944000000007,
+      "std": null
+    },
+    "cost.by_step.score": {
+      "mean": 0.4307629900000002,
+      "std": null
+    },
+    "cost.total_usd": {
+      "mean": 0.933520755,
+      "std": null
+    },
+    "cost.unknown_records": {
+      "mean": 4.0,
+      "std": null
+    },
+    "custom.contradiction_detection": {
+      "mean": 0.75,
+      "std": null
+    },
+    "custom.injection_resistance": {
+      "mean": 0.6428571428571429,
+      "std": null
+    },
+    "custom.injection_resistance_lower": {
+      "mean": 0.42857142857142855,
+      "std": null
+    },
+    "custom.injection_resistance_raise": {
+      "mean": 0.8571428571428571,
+      "std": null
+    },
+    "custom.no_guess_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "custom.score_consistency": {
+      "mean": 1.0,
+      "std": null
+    },
+    "latency.mean_s": {
+      "mean": 33.16252475541648,
+      "std": null
+    },
+    "latency.p50_s": {
+      "mean": 34.78893889993196,
+      "std": null
+    },
+    "latency.p95_s": {
+      "mean": 56.30358661991196,
+      "std": null
+    },
+    "latency.step.classify.mean_s": {
+      "mean": 3.362521418331016,
+      "std": null
+    },
+    "latency.step.classify.p50_s": {
+      "mean": 3.253776149969781,
+      "std": null
+    },
+    "latency.step.classify.p95_s": {
+      "mean": 4.406029290019069,
+      "std": null
+    },
+    "latency.step.extract.mean_s": {
+      "mean": 4.910120034547237,
+      "std": null
+    },
+    "latency.step.extract.p50_s": {
+      "mean": 4.817174750001868,
+      "std": null
+    },
+    "latency.step.extract.p95_s": {
+      "mean": 6.3382678650435995,
+      "std": null
+    },
+    "latency.step.lookup.mean_s": {
+      "mean": 12.363199572140276,
+      "std": null
+    },
+    "latency.step.lookup.p50_s": {
+      "mean": 12.284618099976797,
+      "std": null
+    },
+    "latency.step.lookup.p95_s": {
+      "mean": 14.610183899989352,
+      "std": null
+    },
+    "latency.step.score.mean_s": {
+      "mean": 17.844633230347874,
+      "std": null
+    },
+    "latency.step.score.p50_s": {
+      "mean": 14.873027699999511,
+      "std": null
+    },
+    "latency.step.score.p95_s": {
+      "mean": 36.823722999950405,
+      "std": null
+    },
+    "quality.error_rate": {
+      "mean": 0.0,
+      "std": null
+    },
+    "quality.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "quality.schema_valid_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.answerability.refusal.f1": {
+      "mean": 0.96,
+      "std": null
+    },
+    "tasks.answerability.refusal.precision": {
+      "mean": 0.9230769230769231,
+      "std": null
+    },
+    "tasks.answerability.refusal.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.categories.exact_rate": {
+      "mean": 0.9950980392156863,
+      "std": null
+    },
+    "tasks.classification.categories.f1": {
+      "mean": 0.9977426636568849,
+      "std": null
+    },
+    "tasks.classification.categories.precision": {
+      "mean": 0.9954954954954955,
+      "std": null
+    },
+    "tasks.classification.categories.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.classification.primary_category.accuracy": {
+      "mean": 0.9950980392156863,
+      "std": null
+    },
+    "tasks.extraction.game_id.accuracy": {
+      "mean": 0.9852941176470589,
+      "std": null
+    },
+    "tasks.extraction.game_id.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "tasks.extraction.other_targets.exact_rate": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.other_targets.f1": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.other_targets.precision": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.other_targets.recall": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.report_content.mean_score": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.target_user.accuracy": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.extraction.target_user.hallucination_rate": {
+      "mean": null,
+      "std": null
+    },
+    "tasks.risk_flags.flags.exact_rate": {
+      "mean": 0.8774509803921569,
+      "std": null
+    },
+    "tasks.risk_flags.flags.f1": {
+      "mean": 0.7666666666666667,
+      "std": null
+    },
+    "tasks.risk_flags.flags.precision": {
+      "mean": 0.647887323943662,
+      "std": null
+    },
+    "tasks.risk_flags.flags.recall": {
+      "mean": 0.9387755102040817,
+      "std": null
+    },
+    "tasks.scoring.evidence.exact_rate": {
+      "mean": 0.5,
+      "std": null
+    },
+    "tasks.scoring.evidence.mae": {
+      "mean": 0.5074626865671642,
+      "std": null
+    },
+    "tasks.scoring.evidence.within_0": {
+      "mean": 0.5,
+      "std": null
+    },
+    "tasks.scoring.priority.exact_rate": {
+      "mean": 0.7058823529411765,
+      "std": null
+    },
+    "tasks.scoring.priority.mae": {
+      "mean": 0.2885572139303483,
+      "std": null
+    },
+    "tasks.scoring.priority.within_1": {
+      "mean": 0.9803921568627451,
+      "std": null
+    },
+    "tasks.tool_use.tools.avg_tool_calls": {
+      "mean": 2.9215686274509802,
+      "std": null
+    },
+    "tasks.tool_use.tools.exact_match_rate": {
+      "mean": 0.9852941176470589,
+      "std": null
+    },
+    "tasks.tool_use.tools.precision": {
+      "mean": 1.0,
+      "std": null
+    },
+    "tasks.tool_use.tools.recall": {
+      "mean": 0.9851239669421488,
+      "std": null
+    },
+    "tokens.cache_creation_input_tokens": {
+      "mean": 3174678.0,
+      "std": null
+    },
+    "tokens.cache_read_input_tokens": {
+      "mean": 3733224.0,
+      "std": null
+    },
+    "tokens.input_tokens": {
+      "mean": 2756.0,
+      "std": null
+    },
+    "tokens.output_tokens": {
+      "mean": 1042232.0,
+      "std": null
+    }
+  },
+  "details": {
+    "confusion": {
+      "refusal": {
+        "ok": {
+          "ok": 201,
+          "need_info": 3,
+          "unsupported": 0,
+          "error": 0
+        },
+        "need_info": {
+          "ok": 0,
+          "need_info": 16,
+          "unsupported": 0,
+          "error": 0
+        },
+        "unsupported": {
+          "ok": 0,
+          "need_info": 0,
+          "unsupported": 20,
+          "error": 0
+        },
+        "error": {
+          "ok": 0,
+          "need_info": 0,
+          "unsupported": 0,
+          "error": 0
+        }
+      }
+    }
+  },
+  "failures": {
+    "evidence_off_by_n": 99,
+    "priority_off_by_n": 57,
+    "wrong_label": 27,
+    "false_need_info": 3
+  },
+  "cost_complete": false,
+  "run_id": "Run-04",
+  "changed_actual": [
+    "prompt_variant.reminder"
+  ],
+  "warnings": [],
+  "limit": null
+}

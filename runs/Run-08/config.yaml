@@ -1,0 +1,44 @@
+run_id: Run-08
+parent: Run-07
+changed: prompt_variant.lookup
+description: + lookup days=90 (최종 후보)
+prompt_version: v1
+models:
+  classify: haiku
+  extract: haiku
+  lookup: haiku
+  score: haiku
+params:
+  max_tokens:
+    classify: 300
+    extract: 500
+    lookup: 800
+    score: 1200
+  effort: null
+prompt_variant:
+  fewshot: 3
+  cot: false
+  rubric: v4
+  context: full
+  reminder: true
+  structured_mode: native
+  chain: merged
+  lookup: days90
+dataset:
+  split: test
+concurrency: 8
+repeats: 2
+changed_actual:
+- prompt_variant.lookup
+warnings: []
+date: '2026-11-25T04:09:58+00:00'
+core_version: 0.1.0.dev0
+git_commit: ef34353de1a7dc2c51453968dd00f4de62e168c8
+prompt_hashes:
+  extract: 2a36a5c3ad96
+  lookup: 35b94bc82e86
+  score: 91f0c86c118b
+dataset_hash: 1e60d8ad449bd2414b54042457422072a9b6f205acdeb6d6d36e9adb5fe0a4d7
+limit: null
+allow_multi: false
+llm_backend: claude-cli
