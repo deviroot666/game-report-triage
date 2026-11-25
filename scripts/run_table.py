@@ -210,21 +210,39 @@ def verdict(delta: float | None, spread: float | None) -> str:
 
 def steps(chain: list[dict], key: str, spread: float | None) -> list[dict]:
     """One row per Run of a lineage: what changed, the score, and the verdict vs the previous Run."""
-    out, previous = [], None
+    out, previous, previous_phrases = [], None, None
     for run in chain:
         value = run["flat"].get(key)
         delta = None if previous is None or value is None else value - previous
+        phrases = setting_phrases(run.get("config") or {})
         out.append(
             {
                 "run": run["run"],
-                "what": run.get("description") or run["changed"] or "(기준선)",
+                "what": changed_phrase(phrases, previous_phrases)
+                or run.get("description")
+                or run["changed"]
+                or "(기준선)",
                 "value": value,
                 "delta": delta,
                 "verdict": "기준선" if not out else verdict(delta, spread),
             }
         )
-        previous = value
+        previous, previous_phrases = value, phrases
     return out
+
+
+def changed_phrase(phrases: list[str], previous: list[str] | None) -> str:
+    """Plain Korean for what this Run changed versus the previous one ('' = cannot tell)."""
+    if previous is None:
+        return "기준선" if not phrases else " + ".join(phrases)
+    added = [p for p in phrases if p not in previous]
+    removed = [p for p in previous if p not in phrases]
+    if not added and not removed:
+        return ""
+    text = " + ".join(added) if added else "빼기: " + ", ".join(removed)
+    if added and removed:
+        text += f" (이전: {', '.join(removed)})"
+    return text
 
 
 PREFIX_HELP = [

@@ -400,7 +400,8 @@ def main() -> None:
         return
     ids = [r["run"] for r in pool]
     names = {r["run"]: run_table.label(r) for r in runs}
-    default_last = "Stk-06" if "Stk-06" in ids else ids[-1]
+    # Final candidate: Stk-06 (dev) / Run-08 (test, Haiku). Run-09 (Sonnet score) is only a cost comparison.
+    default_last = next((i for i in ("Stk-06", "Run-08") if i in ids), ids[-1])
     last = st.radio(
         "어디까지의 변화를 볼까요 (마지막 설정)",
         ids,

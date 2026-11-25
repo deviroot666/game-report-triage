@@ -139,3 +139,15 @@ def test_every_quality_column_has_a_band_and_the_legend_lists_everything():
 
 def test_sources_are_listed_with_links():
     assert run_table.SOURCES and all(url.startswith("https://") for _, url in run_table.SOURCES)
+
+
+def test_changed_phrase_is_plain_korean_diff():
+    from scripts.run_table import changed_phrase
+
+    assert changed_phrase([], None) == "기준선"
+    assert changed_phrase(["예시 3건 제공"], []) == "예시 3건 제공"
+    assert changed_phrase(["a", "b"], ["a"]) == "b"
+    assert changed_phrase(["채점 기준표 + 증거 판정 기준(v3)"], ["채점 기준표(v2)"]).endswith(
+        "(이전: 채점 기준표(v2))"
+    )
+    assert changed_phrase(["a"], ["a"]) == ""
