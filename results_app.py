@@ -1,35 +1,276 @@
 # ruff: noqa: E501  (Korean UI strings)
-"""Experiment results page: every finished Run side by side, plus what is still to run."""
+"""Experiment results page, written for someone who has not seen the numbers before.
 
+Reads runs/*/summary.json. Top to bottom: the headline (first setting vs last setting), a chart of
+how the scores moved, what changed at each step and whether it beat the noise, a side by side
+comparison of two settings, where the model went wrong, speed and cost, then the raw tables.
+"""
+
+from pathlib import Path
+
+import altair as alt
+import pandas as pd
 import streamlit as st
 
 from scripts import dev_matrix, run_table
 
+ROOT = Path(__file__).resolve().parent
+KEY_NAMES = [name for name, _, _ in run_table.KEY_METRICS]
+KEY_OF = {name: key for name, key, _ in run_table.KEY_METRICS}
+MEANING = {name: meaning for name, _, meaning in run_table.KEY_METRICS}
+HEADLINE = [
+    "우선순위 등급 맞히기",
+    "증거 판단",
+    "위험 신호 찾기",
+    "허위 신고 잡아내기",
+    "조작 문장에 안 속기",
+]
+
+
+def pct(value: float | None) -> str:
+    return "-" if value is None else f"{value * 100:.0f}%"
+
+
+def final_run_states() -> list[tuple[str, str]]:
+    """Run-NN configs with done / running / waiting, for the final evaluation."""
+    out = []
+    for path in sorted((ROOT / "configs" / "runs").glob("Run-*.yaml")):
+        run_dir = ROOT / "runs" / path.stem
+        if (run_dir / "summary.json").is_file():
+            state = "✅ 완료"
+        elif run_dir.is_dir():
+            state = "⏳ 진행 중"
+        else:
+            state = "⌛ 대기"
+        out.append((path.stem, state))
+    return out
+
+
+def render_headline(chain: list[dict], runs: list[dict]) -> None:
+    first, last = chain[0], chain[-1]
+    st.subheader("한눈에 보기")
+    st.caption(
+        f"처음 설정(**{first['run']}**)에서 마지막 설정(**{last['run']}**)까지 {len(chain) - 1}번 바꾼 결과입니다."
+    )
+    cols = st.columns(len(HEADLINE))
+    for col, name in zip(cols, HEADLINE, strict=True):
+        key = KEY_OF[name]
+        a, b = first["flat"].get(key), last["flat"].get(key)
+        delta = None if a is None or b is None else f"{(b - a) * 100:+.0f}%p"
+        col.metric(name, pct(b), delta, help=MEANING[name])
+    spread = run_table.noise(runs, KEY_OF["우선순위 등급 맞히기"], first["run"])
+    if spread is None:
+        st.caption("같은 설정을 다시 돌린 노이즈는 아직 재지 못했습니다.")
+    else:
+        st.caption(
+            f"참고: 같은 설정을 다시 돌려도 점수가 약 ±{spread * 100:.0f}%p 흔들립니다. 이보다 작은 변화는 우연일 수 있습니다."
+        )
+
+
+def render_trend(chain: list[dict]) -> None:
+    st.subheader("점수가 어떻게 달라졌나")
+    picked = st.multiselect("보고 싶은 항목", KEY_NAMES, default=HEADLINE[:3], key="trend_pick")
+    if not picked:
+        st.info("항목을 하나 이상 고르세요.")
+        return
+    rows = [
+        {"Run": r["run"], "항목": name, "점수(%)": r["flat"].get(KEY_OF[name]) * 100}
+        for r in chain
+        for name in picked
+        if r["flat"].get(KEY_OF[name]) is not None
+    ]
+    order = [r["run"] for r in chain]
+    chart = (
+        alt.Chart(pd.DataFrame(rows))
+        .mark_line(point=True)
+        .encode(
+            x=alt.X("Run:N", sort=order, title="설정을 바꾼 순서"),
+            y=alt.Y("점수(%):Q", scale=alt.Scale(domain=[0, 100])),
+            color=alt.Color("항목:N", legend=alt.Legend(orient="bottom")),
+            tooltip=["Run", "항목", alt.Tooltip("점수(%):Q", format=".0f")],
+        )
+        .properties(height=320)
+    )
+    st.altair_chart(chart, use_container_width=True)
+
+
+def render_steps(chain: list[dict], runs: list[dict]) -> None:
+    st.subheader("단계마다 무엇을 바꿨고, 나아졌나")
+    name = st.selectbox(
+        "어느 항목으로 판단할까요",
+        KEY_NAMES,
+        index=KEY_NAMES.index("우선순위 등급 맞히기"),
+        key="steps_pick",
+    )
+    st.caption(MEANING[name])
+    key = KEY_OF[name]
+    spread = run_table.noise(runs, key, chain[0]["run"])
+    rows = run_table.steps(chain, key, spread)
+    st.dataframe(
+        [
+            {
+                "Run": r["run"],
+                "바꾼 것": r["what"],
+                "점수": pct(r["value"]),
+                "이전보다": "-" if r["delta"] is None else f"{r['delta'] * 100:+.0f}%p",
+                "판단": r["verdict"],
+            }
+            for r in rows
+        ],
+        hide_index=True,
+        use_container_width=True,
+    )
+
+
+def render_compare(chain: list[dict]) -> None:
+    st.subheader("두 설정을 나란히 비교")
+    ids = [r["run"] for r in chain]
+    left, right = st.columns(2)
+    a = left.selectbox("설정 A", ids, index=0, key="cmp_a")
+    b = right.selectbox("설정 B", ids, index=len(ids) - 1, key="cmp_b")
+    by_id = {r["run"]: r for r in chain}
+    rows = [
+        {"항목": name, "설정": run_id, "점수(%)": by_id[run_id]["flat"].get(KEY_OF[name], 0) * 100}
+        for name in KEY_NAMES
+        for run_id in dict.fromkeys([a, b])
+        if by_id[run_id]["flat"].get(KEY_OF[name]) is not None
+    ]
+    chart = (
+        alt.Chart(pd.DataFrame(rows))
+        .mark_bar()
+        .encode(
+            y=alt.Y("항목:N", sort=KEY_NAMES, title=None),
+            x=alt.X("점수(%):Q", scale=alt.Scale(domain=[0, 100])),
+            yOffset="설정:N",
+            color=alt.Color("설정:N", legend=alt.Legend(orient="bottom")),
+            tooltip=["항목", "설정", alt.Tooltip("점수(%):Q", format=".0f")],
+        )
+        .properties(height=380)
+    )
+    st.altair_chart(chart, use_container_width=True)
+
+
+def render_failures(chain: list[dict]) -> None:
+    st.subheader("어디서 틀렸나")
+    pick = st.selectbox(
+        "어느 설정의 실패를 볼까요",
+        [r["run"] for r in chain],
+        index=len(chain) - 1,
+        key="fail_pick",
+    )
+    run = next(r for r in chain if r["run"] == pick)
+    failures = run["summary"].get("failures") or {}
+    if not failures:
+        st.success("기록된 실패가 없습니다.")
+        return
+    rows = [{"유형": run_table.FAILURE_KO.get(k, k), "건수": v} for k, v in failures.items()]
+    chart = (
+        alt.Chart(pd.DataFrame(rows))
+        .mark_bar()
+        .encode(
+            y=alt.Y("유형:N", sort="-x", title=None),
+            x=alt.X("건수:Q"),
+            tooltip=["유형", "건수"],
+        )
+        .properties(height=max(120, 40 * len(rows)))
+    )
+    st.altair_chart(chart, use_container_width=True)
+    st.caption("건수는 틀린 항목의 수입니다(한 신고에서 여러 항목이 틀릴 수 있습니다).")
+
+
+def render_speed_cost(chain: list[dict]) -> None:
+    st.subheader("속도와 비용")
+    cols = st.columns(len(run_table.SPEED_COST))
+    for col, (label, key) in zip(cols, run_table.SPEED_COST, strict=True):
+        rows = [
+            {"Run": r["run"], label: r["flat"].get(key)}
+            for r in chain
+            if r["flat"].get(key) is not None
+        ]
+        if not rows:
+            continue
+        col.markdown(f"**{label}**")
+        col.altair_chart(
+            alt.Chart(pd.DataFrame(rows))
+            .mark_bar()
+            .encode(
+                x=alt.X("Run:N", sort=[r["run"] for r in chain]),
+                y=alt.Y(f"{label}:Q"),
+                tooltip=["Run", alt.Tooltip(f"{label}:Q", format=".3f")],
+            )
+            .properties(height=200),
+            use_container_width=True,
+        )
+    st.caption(
+        "비용은 API 정가로 환산한 참고값입니다. 실제로는 구독 한도에서 차감되어 청구되지 않습니다."
+    )
+
+
+def render_progress(split: str) -> None:
+    st.subheader("진행 상태")
+    states = final_run_states() if split == "test" else dev_matrix.status()
+    st.dataframe(
+        [{"Run": rid, "상태": state} for rid, state in states],
+        hide_index=True,
+        use_container_width=True,
+    )
+
+
+def render_raw(runs: list[dict]) -> None:
+    with st.expander("전문가용: 원본 표와 요약 JSON"):
+        st.dataframe(run_table.table(runs), use_container_width=True, hide_index=True)
+        st.dataframe(run_table.failures(runs), use_container_width=True, hide_index=True)
+        pick = st.selectbox("자세히 볼 Run", [r["run"] for r in runs], key="raw_pick")
+        st.json(next(r for r in runs if r["run"] == pick)["summary"], expanded=False)
+
 
 def main() -> None:
     st.title("실험 결과")
-    st.caption(
-        "dev 60건에서 한 번에 한 변수만 바꾼 Run들. 1건 차이는 약 1.7%p이고 반복이 1회라 작은 차이는 노이즈일 수 있다."
+    st.write(
+        "설정을 **한 번에 하나씩** 바꿔 가며 점수가 어떻게 달라지는지 보여줍니다. "
+        "위에서부터 차례로 보면 됩니다."
     )
     runs = run_table.load_runs()
     if not runs:
         st.info("끝난 Run이 아직 없다.")
+        render_progress("dev")
+        return
+    has_test = any(run_table.split_of(r["run"]) == "test" for r in runs)
+    options = ["최종 평가 (test 240건)", "튜닝 과정 (dev 60건)"]
+    choice = st.radio("무엇을 볼까요", options, index=0 if has_test else 1, horizontal=True)
+    split = "test" if choice == options[0] else "dev"
+    pool = [r for r in runs if run_table.split_of(r["run"]) == split]
+    if split == "dev":
+        st.caption(
+            "dev는 설정을 고르려고 연습한 결과입니다. 최종 점수로 쓰지 않습니다. 1건 차이는 약 1.7%p입니다."
+        )
     else:
-        st.subheader("지표 비교")
-        st.dataframe(run_table.table(runs), use_container_width=True, hide_index=True)
-        st.subheader("실패 유형 (건수)")
-        st.dataframe(run_table.failures(runs), use_container_width=True, hide_index=True)
-        pick = st.selectbox("자세히 볼 Run", [r["run"] for r in runs])
-        chosen = next(r for r in runs if r["run"] == pick)
-        st.json(chosen["summary"], expanded=False)
-    st.subheader("진행 상태")
-    states = dev_matrix.status()
-    st.dataframe(
-        [{"Run": run_id, "상태": state} for run_id, state in states],
-        use_container_width=True,
-        hide_index=True,
+        st.caption(
+            "test는 설정을 다 고른 뒤 한 번 재는 시험입니다. 같은 baseline을 2번 돌려 노이즈를 쟀습니다."
+        )
+    if not pool:
+        st.info("이 구분의 Run이 아직 끝나지 않았습니다.")
+        render_progress(split)
+        return
+    ids = [r["run"] for r in pool]
+    default_last = "Stk-06" if "Stk-06" in ids else ids[-1]
+    last = st.selectbox(
+        "어디까지의 변화를 볼까요 (마지막 설정)", ids, index=ids.index(default_last)
     )
-    st.caption("실제 모델을 쓰는 Run은 터미널에서 `python scripts\dev_matrix.py run`으로 돌린다.")
+    chain = run_table.lineage(runs, last)
+    if len(chain) < 2:
+        st.info(f"{last}는 비교할 이전 설정이 없는 기준선입니다. 첫 점수만 보여줍니다.")
+    render_headline(chain, runs)
+    render_trend(chain)
+    render_steps(chain, runs)
+    render_compare(chain)
+    render_failures(chain)
+    render_speed_cost(chain)
+    render_progress(split)
+    with st.expander("용어 설명"):
+        for term, meaning in run_table.GLOSSARY:
+            st.markdown(f"- **{term}**: {meaning}")
+    render_raw(runs)
 
 
 main()

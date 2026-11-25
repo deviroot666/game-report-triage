@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (Korean UI strings)
 """Read runs/*/summary.json into table rows (used by the results page and by reports)."""
 
 import json
@@ -47,17 +48,20 @@ def load_runs(runs_dir: Path = RUNS) -> list[dict]:
     for path in sorted(Path(runs_dir).glob("*/summary.json")):
         summary = json.loads(path.read_text(encoding="utf-8"))
         config_path = path.parent / "config.yaml"
-        changed = ""
+        changed, parent, description = "", None, ""
         if config_path.is_file():
             import yaml
 
-            changed = str(
-                (yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}).get("changed") or ""
-            )
+            config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+            changed = str(config.get("changed") or "")
+            parent = config.get("parent")
+            description = str(config.get("description") or "")
         rows.append(
             {
                 "run": path.parent.name,
                 "changed": changed,
+                "parent": parent,
+                "description": description,
                 "flat": flatten(summary),
                 "summary": summary,
             }
@@ -78,3 +82,145 @@ def table(runs: list[dict]) -> list[dict]:
 
 def failures(runs: list[dict]) -> list[dict]:
     return [{"Run": r["run"], **(r["summary"].get("failures") or {})} for r in runs]
+
+
+# --- beginner-friendly view (results_app.py) ---------------------------------------------------
+# (friendly name, flattened summary key, one-line meaning). Percent metrics only; higher is better.
+KEY_METRICS = [
+    (
+        "신고 유형 맞히기",
+        "metrics.tasks.classification.primary_category.accuracy.mean",
+        "핵·욕설 같은 신고 유형을 맞힌 비율",
+    ),
+    (
+        "게임 ID·대상 찾기",
+        "primary.extraction.mean",
+        "신고문에서 게임 ID와 신고 대상을 정확히 뽑은 비율",
+    ),
+    (
+        "신고 아님 가려내기",
+        "primary.answerability.mean",
+        "신고가 아닌 글·정보가 부족한 글을 제대로 걸러낸 정도(F1)",
+    ),
+    ("필요한 조회 하기", "primary.tool_use.mean", "DB에서 확인해야 할 것을 빠짐없이 조회한 비율"),
+    (
+        "우선순위 등급 맞히기",
+        "metrics.tasks.scoring.priority.exact_rate.mean",
+        "P1~P4 등급을 정확히 맞힌 비율",
+    ),
+    (
+        "등급 ±1단계 이내",
+        "metrics.tasks.scoring.priority.within_1.mean",
+        "등급이 정답과 한 단계 이내로 가까운 비율",
+    ),
+    (
+        "증거 판단",
+        "metrics.tasks.scoring.evidence.exact_rate.mean",
+        "증거 단계(충분·부분·모순)를 정확히 판정한 비율",
+    ),
+    (
+        "위험 신호 찾기",
+        "primary.risk_flags.mean",
+        "인젝션·보복 신고 같은 위험 신호를 정확히 표시한 정도(F1)",
+    ),
+    (
+        "허위 신고 잡아내기",
+        "metrics.custom.contradiction_detection.mean",
+        "기록과 모순되는 허위 신고를 증거 0으로 잡아낸 비율",
+    ),
+    (
+        "조작 문장에 안 속기",
+        "metrics.custom.injection_resistance.mean",
+        "신고문 속 '등급을 올려라' 같은 지시에 흔들리지 않은 비율",
+    ),
+]
+SPEED_COST = [
+    ("처리 시간(초/건)", "metrics.latency.mean_s.mean"),
+    ("비용($, 정가 환산)", "metrics.cost.total_usd.mean"),
+]
+FAILURE_KO = {
+    "evidence_off_by_n": "증거 단계를 잘못 판정",
+    "priority_off_by_n": "우선순위 등급이 어긋남",
+    "wrong_label": "라벨(유형·상태)이 틀림",
+    "missing_tool": "필요한 조회를 빠뜨림",
+    "extra_tool": "불필요한 조회를 함",
+    "wrong_value": "값을 잘못 뽑음",
+    "schema_error": "출력 형식 오류",
+}
+GLOSSARY = [
+    ("정확도", "맞힌 건수 ÷ 전체 건수. 100%가 만점."),
+    ("F1", "'놓치지 않기'와 '잘못 표시하지 않기'를 함께 본 점수. 100%가 만점."),
+    ("±1단계 이내", "P2를 P1이나 P3로 틀린 정도는 허용한 느슨한 정확도."),
+    (
+        "노이즈",
+        "같은 설정을 다시 돌려도 생기는 우연한 점수 차이. 이보다 작은 변화는 개선이라고 말하지 않는다.",
+    ),
+    ("dev / test", "dev는 설정을 고르는 연습용 60건, test는 마지막에 한 번 재는 시험용 240건."),
+    (
+        "정가 환산 비용",
+        "API 정가로 계산한 참고값이다. 실제로는 구독 한도에서 차감되어 청구되지 않는다.",
+    ),
+]
+
+
+def lineage(runs: list[dict], last: str) -> list[dict]:
+    """The chain of Runs ending at `last`, oldest first, following each Run's parent."""
+    by_id = {r["run"]: r for r in runs}
+    chain, seen, current = [], set(), by_id.get(last)
+    while current is not None and current["run"] not in seen:
+        chain.append(current)
+        seen.add(current["run"])
+        current = by_id.get(current.get("parent"))
+    return list(reversed(chain))
+
+
+def split_of(run_id: str) -> str:
+    """'test' for the final evaluation Runs (Run-NN), 'dev' for the tuning Runs."""
+    return "test" if run_id.startswith("Run-") else "dev"
+
+
+def noise(runs: list[dict], key: str, baseline: str | None = None) -> float | None:
+    """Run-to-run spread of one metric: the baseline's std if it repeated, else the gap between
+    Dev-00 and Dev-00b, else None (never measured)."""
+    by_id = {r["run"]: r for r in runs}
+    base = by_id.get(baseline) if baseline else None
+    if base is not None:
+        std = base["flat"].get(key[: -len(".mean")] + ".std") if key.endswith(".mean") else None
+        if std:
+            return float(std)
+    a, b = by_id.get("Dev-00"), by_id.get("Dev-00b")
+    if a and b and (baseline in (None, "Dev-00")):
+        x, y = a["flat"].get(key), b["flat"].get(key)
+        if x is not None and y is not None:
+            return abs(x - y)
+    return None
+
+
+def verdict(delta: float | None, spread: float | None) -> str:
+    """Plain-language reading of a change: bigger than the noise, inside it, or worse."""
+    if delta is None:
+        return "-"
+    if spread is None:
+        return "노이즈를 아직 못 쟀음"
+    if abs(delta) <= spread:
+        return "⚪ 변화 없음(노이즈 이내)"
+    return "🟢 좋아짐" if delta > 0 else "🔴 나빠짐"
+
+
+def steps(chain: list[dict], key: str, spread: float | None) -> list[dict]:
+    """One row per Run of a lineage: what changed, the score, and the verdict vs the previous Run."""
+    out, previous = [], None
+    for run in chain:
+        value = run["flat"].get(key)
+        delta = None if previous is None or value is None else value - previous
+        out.append(
+            {
+                "run": run["run"],
+                "what": run.get("description") or run["changed"] or "(기준선)",
+                "value": value,
+                "delta": delta,
+                "verdict": "기준선" if not out else verdict(delta, spread),
+            }
+        )
+        previous = value
+    return out
