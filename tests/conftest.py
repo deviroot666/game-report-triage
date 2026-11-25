@@ -23,3 +23,15 @@ def project_dir(tmp_path, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     yield root
     sys.path[:] = [p for p in sys.path if p != str(root.resolve())]
+
+
+@pytest.fixture(autouse=True)
+def isolated_decisions_db(tmp_path, monkeypatch):
+    """Never write operator decisions to the real db/decisions.db during tests."""
+    monkeypatch.setenv("DECISIONS_DB", str(tmp_path / "decisions.db"))
+    try:
+        import streamlit as st
+
+        st.cache_resource.clear()
+    except Exception:  # streamlit missing or no runtime: nothing cached anyway
+        pass

@@ -242,3 +242,18 @@ def test_review_queue_lists_analyzed_reports_by_priority_score(backend, scenario
     assert len(rows) == 2
     assert list(rows["점수"]) == sorted([first_score, second_score], reverse=True)
     assert list(rows["상태"]) == ["분석 완료", "분석 완료"]
+
+
+def test_operator_decision_is_saved_and_shown_in_the_queue(backend, case):
+    backend(with_claim(happy_script(case)))
+    at = submit(open_app(), "신고합니다. 핵 의심")
+    assert "운영자 결정" in markdown(at)
+    at = click(
+        at, "결정 저장"
+    )  # default action (제재 진행), same grade as the model: no reason needed
+    assert not at.exception and not at.error
+    from domain.decisions import DecisionStore
+
+    saved = list(DecisionStore().latest().values())
+    assert len(saved) == 1 and saved[0]["action"] == "confirmed"
+    assert saved[0]["model_priority"] == rules.judge(**case["facts"]).priority

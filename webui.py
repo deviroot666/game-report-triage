@@ -7,6 +7,7 @@ import os
 
 import httpx
 
+from domain.decisions import ACTION_KO as DECISION_KO
 from domain.labels_ko import LABEL_KO, pretty_game_id
 from domain.surge import surge_signal
 
@@ -214,6 +215,7 @@ def queue_rows(entries: list[dict]) -> list[dict]:
             "권장 조치": e["action"] or "-",
             "다수 신고": ("🔴 " if (e.get("surge") or {}).get("surge") else "")
             + (surge_text(e.get("surge")) or "-"),
+            "처리 상태": DECISION_KO.get((e.get("decision") or {}).get("action"), "미처리"),
             "요청 ID": e["request_id"][:8],
         }
         for e in ordered

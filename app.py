@@ -7,6 +7,7 @@ the backend; the UI never calls the model itself.
 import streamlit as st
 
 import webui
+from domain.decisions import ACTION_KO, GRADES, MIN_SAMPLE, DecisionError, DecisionStore, agreement
 from domain.surge import surge_signal
 
 try:  # the hub (hub.py) already set the page config
@@ -126,6 +127,70 @@ def render_score(ctx: dict, reporter_id: str | None = None) -> None:
         st.info(score["rationale"])
 
 
+@st.cache_resource
+def decision_store() -> DecisionStore:
+    return DecisionStore()
+
+
+def render_decision(response: dict) -> None:
+    """Operator decision under the model's verdict. Append-only; does not change the score."""
+    score = webui.ctx_of(response).get("score") or {}
+    rid = response["request_id"]
+    store = decision_store()
+    st.markdown("#### 운영자 결정")
+    history = store.history(rid)
+    if history:
+        last = history[-1]
+        grade = f" · 등급 {last['final_priority']}" if last["final_priority"] else ""
+        st.caption(
+            f"최근 결정: {ACTION_KO[last['action']]}{grade} ({last['operator_id']}, "
+            f"{last['decided_at']}) · 이력 {len(history)}건"
+        )
+    with st.form(f"decision_{rid}"):
+        action = st.radio(
+            "결정", list(ACTION_KO), format_func=ACTION_KO.get, horizontal=True, key=f"act_{rid}"
+        )
+        cols = st.columns([1, 1, 3])
+        grade = cols[0].selectbox("등급", ["모델과 같음", *GRADES], key=f"grade_{rid}")
+        operator = cols[1].text_input("운영자 ID", value="op-01", key=f"op_{rid}")
+        reason = cols[2].text_input("사유 (기각·등급 변경 시 필수)", key=f"reason_{rid}")
+        saved = st.form_submit_button("결정 저장")
+    if saved:
+        try:
+            store.add(
+                rid,
+                operator,
+                action,
+                score,
+                final_priority=None if grade == "모델과 같음" else grade,
+                reason=reason,
+            )
+        except DecisionError as exc:
+            st.error(str(exc))
+        else:
+            st.success("저장했습니다.")
+            st.rerun()
+
+
+def render_agreement() -> None:
+    result = agreement(decision_store().latest())
+    if not result["enough"]:
+        st.caption(
+            f"운영자 결정 {result['n']}건 — {MIN_SAMPLE}건 미만이라 일치율은 표시하지 않습니다."
+        )
+        return
+
+    def pct(value):
+        return "-" if value is None else f"{value:.0%}"
+
+    cols = st.columns(4)
+    cols[0].metric("등급 일치율", pct(result["grade_exact"]))
+    cols[1].metric("±1단계 이내", pct(result["grade_within_1"]))
+    cols[2].metric("즉시 검토 후 기각(오탐)", pct(result["false_alarm"]))
+    cols[3].metric("기각 후보 적중", pct(result["dismiss_hit"]))
+    st.caption(f"표본 {result['n']}건. 운영자 결정은 정답이 아니라 참고 신호입니다.")
+
+
 def render_traces(response: dict) -> None:
     with st.expander("처리 과정 (trace)"):
         st.dataframe(webui.trace_rows(response), hide_index=True, width="stretch")
@@ -149,16 +214,22 @@ def render_result(models: dict | None) -> None:
     else:
         render_score(ctx, response.get("reporter_id"))
         render_claims_vs_facts(response)
+        render_decision(response)
     render_traces(response)
 
 
 def render_queue() -> None:
-    entries = [webui.queue_entry(r) for r in st.session_state["queue"].values()]
+    decisions = decision_store().latest()
+    entries = [
+        {**webui.queue_entry(r), "decision": decisions.get(r["request_id"])}
+        for r in st.session_state["queue"].values()
+    ]
     if not entries:
         st.caption("이번 세션에서 분석한 신고가 없습니다.")
         return
     st.caption("이번 세션에서 분석한 신고를 우선순위 점수 순으로 보여줍니다.")
     st.dataframe(webui.queue_rows(entries), hide_index=True, width="stretch")
+    render_agreement()
     if st.button("서버 상태로 새로고침"):
         for rid in list(st.session_state["queue"]):
             try:
