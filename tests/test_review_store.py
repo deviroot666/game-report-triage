@@ -105,6 +105,7 @@ def test_unknown_decision_is_rejected(paths):
 
 def test_the_review_screen_renders_a_case_with_its_answer_and_precheck():
     app = AppTest.from_file(str(ROOT / "review_app.py"), default_timeout=30).run()
+    app.sidebar.radio[0].set_value("전체").run()  # the default filter shows only 미검수 cases
     assert not app.exception
     assert any("검수 진행" in t.value for t in app.sidebar.title)
     assert any("판정 근거" in m.value for m in app.markdown)

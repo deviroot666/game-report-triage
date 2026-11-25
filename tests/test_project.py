@@ -47,6 +47,12 @@ def test_run_01_is_a_baseline_with_the_planned_settings():
 
 
 def test_test_split_needs_reviewed_labels(project_dir, capsys):
+    # the committed data is fully reviewed now, so mark one test case unreviewed in the copy
+    path = project_dir / "data" / "cases.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    next(r for r in rows if r["split"] == "test")["label_status"] = "unreviewed"
+    lines = [json.dumps(r, ensure_ascii=False) for r in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert cli.eval_main(["run", "configs/runs/Run-01.yaml", "--limit", "2"]) == 2
     err = capsys.readouterr().err
     assert "unreviewed" in err and "allow_unreviewed" in err
