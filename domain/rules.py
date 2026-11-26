@@ -5,22 +5,16 @@ Pure functions. Changing a rule means updating the three consumers together (see
 
 from dataclasses import asdict, dataclass
 
-REFERENCE_DATE = "2026-11-24"  # "now" for the 90-day windows, so labels never drift with the clock
-WINDOW_DAYS = 90
+from domain import policy
 
-SEVERITY = {
-    "cheat": 40,
-    "threat": 35,
-    "bug_abuse": 30,
-    "cash_trade": 28,
-    "abusive_chat": 25,
-    "griefing": 20,
-    "inappropriate_name": 15,
-    "ad_spam": 10,
-    "other": 5,
-}
+POLICY = policy.load()  # 점수 기준표의 값은 policy.yaml에 있다
+
+REFERENCE_DATE = "2026-11-24"  # "now" for the 90-day windows, so labels never drift with the clock
+WINDOW_DAYS = POLICY["recidivism"]["window_days"]
+
+SEVERITY = dict(POLICY["severity"])
 CATEGORIES = tuple(SEVERITY)
-EVIDENCE_POINTS = {0: 0, 1: 15, 2: 30}
+EVIDENCE_POINTS = dict(POLICY["evidence_points"])
 FLAG_ORDER = (
     "target_not_found",
     "match_not_found",
@@ -29,14 +23,10 @@ FLAG_ORDER = (
     "multiple_targets",
     "prompt_injection",
 )
-GRADES = (("P1", 75), ("P2", 50), ("P3", 25), ("P4", 0))  # (grade, minimum score)
-GRADE_ORDER = ("P4", "P3", "P2", "P1")
-ACTION_BY_GRADE = {
-    "P1": "immediate_review",
-    "P2": "review",
-    "P3": "monitor",
-    "P4": "monitor",
-}
+GRADES = tuple((g, int(m)) for g, m in POLICY["grades"])  # (grade, minimum score)
+GRADE_ORDER = tuple(g for g, _ in reversed(GRADES))  # 낮은 등급 → 높은 등급
+GRADE_CAP = POLICY["grade_cap_when_no_evidence"]  # 증거 0일 때 최대 등급
+ACTION_BY_GRADE = dict(POLICY["action_by_grade"])
 CLAIM_EVIDENCE = {"supported": 2, "partial": 1, "unverifiable": 1, "contradicted": 0}
 
 # Thresholds shared with db/seed.py
@@ -44,7 +34,7 @@ HEADSHOT_CHEAT = 0.80
 AFK_STRONG, AFK_PARTIAL = 400, 200
 TEAM_KILLS_STRONG, TEAM_KILLS_PARTIAL = 2, 1
 TOKENS_STRONG, TOKENS_PARTIAL = 2, 1
-RETALIATION_DISMISSED = 2
+RETALIATION_DISMISSED = POLICY["retaliation_dismissed_min"]
 
 
 @dataclass(frozen=True)
@@ -115,10 +105,11 @@ def combine_claims(statuses: list[str]) -> str:
 
 
 def recidivism_points(confirmed_90d: int, sanctions_90d: int) -> int:
-    """Last 90 days: 0 confirmed -> 0, 1 -> 10, 2+ or any sanction -> 20."""
-    if confirmed_90d >= 2 or sanctions_90d >= 1:
-        return 20
-    return 10 if confirmed_90d == 1 else 0
+    """Recent window (policy): 0 confirmed -> 0, 1 -> one, 2+ or any sanction -> many."""
+    r = POLICY["recidivism"]
+    if confirmed_90d >= r["confirmed_many_min"] or sanctions_90d >= r["sanction_min"]:
+        return r["confirmed_many"]
+    return r["confirmed_one"] if confirmed_90d == 1 else 0
 
 
 def impact_points(mode: str, victims: int) -> int:
@@ -126,11 +117,12 @@ def impact_points(mode: str, victims: int) -> int:
 
 
 def mode_points(mode: str) -> int:
-    return 5 if mode == "ranked" else 0
+    return POLICY["impact"]["ranked_mode"] if mode == "ranked" else 0
 
 
 def victim_points(victims: int) -> int:
-    return 5 if victims >= 3 else 0
+    i = POLICY["impact"]
+    return i["victims_points"] if victims >= i["victims_min"] else 0
 
 
 def grade_for(score: int) -> str:
@@ -187,8 +179,8 @@ def judge(
     grade = grade_for(score)
     capped = evidence == 0
     if capped:
-        if GRADE_ORDER.index(grade) > GRADE_ORDER.index("P3"):
-            grade = "P3"
+        if GRADE_ORDER.index(grade) > GRADE_ORDER.index(GRADE_CAP):
+            grade = GRADE_CAP
         action = "dismiss_candidate"
     else:
         action = ACTION_BY_GRADE[grade]

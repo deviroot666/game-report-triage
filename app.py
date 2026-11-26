@@ -7,6 +7,7 @@ the backend; the UI never calls the model itself.
 import streamlit as st
 
 import webui
+from domain import policy
 from domain.decisions import ACTION_KO, GRADES, MIN_SAMPLE, DecisionError, DecisionStore, agreement
 from domain.recheck import recheck
 from domain.surge import surge_signal
@@ -125,6 +126,7 @@ def render_score(ctx: dict, reporter_id: str | None = None) -> None:
         )
     for message in webui.flag_messages(score):
         st.warning(message)
+    st.caption(f"📋 {policy.summary()} (점수표 근거: docs/RUBRIC_BASIS.md)")
     check = recheck(score, (ctx.get("classify") or {}).get("primary_category"))
     if check["ok"]:
         st.caption("✅ 코드 검산: 부분 점수 합계·등급·권장 조치가 규칙(`rules.py`)과 일치합니다.")
@@ -256,6 +258,7 @@ def render_queue() -> None:
 st.title("게임 신고 검토 우선순위")
 models = render_model_toggle()
 intake_tab, queue_tab = st.tabs(["신고 접수·결과", "검토 큐"])
+
 
 @st.cache_data
 def example_cases() -> list[dict]:

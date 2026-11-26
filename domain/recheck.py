@@ -41,8 +41,8 @@ def recheck(score: dict, primary_category: str | None) -> dict:
 
     grade = rules.grade_for(total)
     capped = evidence == 0
-    if capped and rules.GRADE_ORDER.index(grade) > rules.GRADE_ORDER.index("P3"):
-        grade = "P3"
+    if capped and rules.GRADE_ORDER.index(grade) > rules.GRADE_ORDER.index(rules.GRADE_CAP):
+        grade = rules.GRADE_CAP
     action = "dismiss_candidate" if capped else rules.ACTION_BY_GRADE[grade]
     if score["priority"] != grade:
         problems.append(

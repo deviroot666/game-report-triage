@@ -27,6 +27,7 @@ _CATEGORY_NAMES = {
 def render_rubric_v2() -> str:
     sev = rules.SEVERITY
     ev = rules.EVIDENCE_POINTS
+    rec = rules.POLICY["recidivism"]
     lines = ["# Rubric", "", "## 점수 (합계 0~100, 네 항목을 더한다)", ""]
     lines += ["| 항목 | 배점 | 기준 |", "|---|---|---|"]
     severity = ", ".join(f"{c} {sev[c]}" for c in rules.CATEGORIES)
@@ -35,8 +36,9 @@ def render_rubric_v2() -> str:
         f"| 증거 일치 | 0~{ev[2]} | evidence_score 0 → {ev[0]}, 1 → {ev[1]}, 2 → {ev[2]} |"
     )
     lines.append(
-        "| 재범 | 0~20 | 최근 90일 확정 신고·제재: "
-        "0건 0 / 1건 10 / 2건 이상 또는 제재 1건 이상 20 |"
+        f"| 재범 | 0~{rec['confirmed_many']} | 최근 {rules.WINDOW_DAYS}일 확정 신고·제재: "
+        f"0건 0 / 1건 {rec['confirmed_one']} / {rec['confirmed_many_min']}건 이상 또는 제재 "
+        f"{rec['sanction_min']}건 이상 {rec['confirmed_many']} |"
     )
     lines.append(
         f"| 영향 범위 | 0~{rules.mode_points('ranked') + rules.victim_points(3)} | "

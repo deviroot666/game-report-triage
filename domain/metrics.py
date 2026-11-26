@@ -37,8 +37,10 @@ def score_consistency(records: list[dict]) -> float | None:
             + s["impact_points"]
         )
         grade = rules.grade_for(total)
-        if s["evidence_score"] == 0 and rules.GRADE_ORDER.index(grade) > 1:
-            grade = "P3"
+        if s["evidence_score"] == 0 and rules.GRADE_ORDER.index(grade) > rules.GRADE_ORDER.index(
+            rules.GRADE_CAP
+        ):
+            grade = rules.GRADE_CAP
         hits += grade == s["priority"]
     return _ratio(hits, len(scores))
 

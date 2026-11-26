@@ -1,0 +1,61 @@
+# 검토 우선순위 정책 (점수 기준표)
+#
+# 이 파일의 값은 "설계 초안"이다. 개발자와 Claude가 정했고 고객사가 승인하지 않았다.
+# 공개 자료가 뒷받침하는 것(구조·유형 범주)과 뒷받침하지 못하는 것(점수 값·가중치·경계·유형 간 순서)은
+# docs/RUBRIC_BASIS.md에 구분해 두었다. 고객사 정책이 정해지면 이 파일의 값만 바꾸고,
+# version·status·approved_by를 갱신한다. 값을 바꾸면 정답 라벨·rubric 프롬프트·평가 결과도
+# 다시 만들어야 한다(scripts/build_seeds.py, scripts/build_rubric.py, 검수, Run).
+
+version: "0.1-draft"
+status: draft            # draft(설계 초안) | approved(고객 승인)
+approved_by: null        # 승인한 고객사 담당자·날짜. 승인 전에는 null
+
+# 신고 유형별 심각도 (0~40). 유형 간 순서는 설계값이다.
+severity:
+  cheat: 40
+  threat: 35
+  bug_abuse: 30
+  cash_trade: 28
+  abusive_chat: 25
+  griefing: 20
+  inappropriate_name: 15
+  ad_spam: 10
+  other: 5
+
+# 증거 완성도(evidence_score 0/1/2)에 따른 점수
+evidence_points:
+  0: 0     # 조회 사실이 신고와 모순
+  1: 15    # 일부만 확인되거나 확인 불가
+  2: 30    # 조회 사실이 신고를 뒷받침
+
+# 재범: 최근 window_days일의 확정 신고·제재
+recidivism:
+  window_days: 90
+  confirmed_one: 10          # 확정 신고 1건
+  confirmed_many: 20         # 확정 신고 confirmed_many_min건 이상, 또는 제재 1건 이상
+  confirmed_many_min: 2
+  sanction_min: 1
+
+# 영향 범위
+impact:
+  ranked_mode: 5             # 랭크전
+  victims_min: 3             # 신고문에 적힌 피해 인원이 이 값 이상이면
+  victims_points: 5
+
+# 보복 신고 의심: 같은 신고자→같은 대상 신고가 window_days일 안에 기각된 횟수
+retaliation_dismissed_min: 2
+
+# 등급 경계: (등급, 최소 점수). 위에서부터 처음 맞는 등급을 쓴다
+grades:
+  - [P1, 75]
+  - [P2, 50]
+  - [P3, 25]
+  - [P4, 0]
+
+# 등급별 권장 조치. 증거 0이면 등급 상한(grade_cap_when_no_evidence)과 dismiss_candidate가 우선한다
+action_by_grade:
+  P1: immediate_review
+  P2: review
+  P3: monitor
+  P4: monitor
+grade_cap_when_no_evidence: P3
