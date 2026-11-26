@@ -8,6 +8,7 @@ import streamlit as st
 
 import webui
 from domain.decisions import ACTION_KO, GRADES, MIN_SAMPLE, DecisionError, DecisionStore, agreement
+from domain.recheck import recheck
 from domain.surge import surge_signal
 
 try:  # the hub (hub.py) already set the page config
@@ -124,6 +125,15 @@ def render_score(ctx: dict, reporter_id: str | None = None) -> None:
         )
     for message in webui.flag_messages(score):
         st.warning(message)
+    check = recheck(score, (ctx.get("classify") or {}).get("primary_category"))
+    if check["ok"]:
+        st.caption("✅ 코드 검산: 부분 점수 합계·등급·권장 조치가 규칙(`rules.py`)과 일치합니다.")
+    else:
+        st.warning(
+            "⚠️ 코드 검산 불일치 — 모델 점수를 그대로 믿지 말고 확인하세요.\n\n"
+            + "\n".join(f"- {p}" for p in check["problems"])
+            + f"\n\n규칙대로 계산하면 {check['code_score']}점 · {check['code_priority']}입니다."
+        )
     if score["rationale"].strip():
         st.info(score["rationale"])
 
