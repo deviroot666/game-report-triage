@@ -9,14 +9,16 @@
 ## 다음 할 일
 
 - 완료: SPEC v0.2 동기화, README 갱신(제출물 표·서비스 실행), 결과 화면 확인(test Run-01~09 표시, 기본은 최종 후보 Run-08). core 태그 `v0.1.0`은 원격에 이미 있고 core HEAD(5e9002c)를 가리킴
-- 남음: 제출 직전 `pip install -r requirements.txt`로 새 환경 설치 확인(미검증), 엑셀에서 test(Run-01~09)만 강조할지 결정(사용자)
+- 완료: 엑셀 test(Run-01~09) 강조(`scripts/highlight_report.py`, History 9행 노랑·Run 시트 탭 주황). `triage-eval report`로 엑셀을 다시 만들면 이 스크립트를 다시 실행
+- 남음: 제출 직전 `pip install -r requirements.txt`로 새 환경 설치 확인(미검증)
 
 - 결과 화면 색 기준: 지연·비용은 기준선 대비, 품질 지표는 제안값(업계 표준 없음). 운영자 결정 데이터로 보정 예정
 
 ## 막힌 점
 
 - 백엔드: core 기본이 Claude Code 헤드리스(`claude -p`, 구독 로그인, API 키 불필요). API 방식은 `TRIAGE_LLM_BACKEND=api`. 비용($)은 정가 환산이며 실제 청구 아님. 구독 한도가 차면 Run이 멈춤. 계정이 구독인지는 한도 사용률로만 추정(미확인)
-- 미검증: 실제 API 동작, 정수 enum의 API 스키마 허용, 운영자 결정 폼·다수 신고 배지의 실제 화면
+- 확인(2026-11-26, Fake 모드): 운영자 결정 폼 화면 표시, 기각 시 사유 없으면 오류 표시. 저장 성공 경로는 안 눌렀음(decisions.db 오염 방지)
+- 미검증: 실제 API 동작, 정수 enum의 API 스키마 허용, 다수 신고 배지의 실제 화면(Fake는 대상을 추출 못 해 화면 재현 불가, 단위 테스트만)
 - `hub.py`는 환경변수가 없으면 Fake로 시작(실수로 실제 호출 방지). 실제 모델로 쓰려면 `$env:TRIAGE_LLM_BACKEND="claude-cli"`
 
 ## 실행 방법
