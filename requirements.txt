@@ -1,3 +1,3 @@
 # Submission install: core pinned by git tag (the tag is created after the user approves v0.1.0).
-llm-triage-core @ git+https://github.com/deviroot666/llm-triage-core.git@v0.1.0
+triage-core @ git+https://github.com/deviroot666/llm-triage-core.git@v0.1.0
 # Development install (sibling checkout):  pip install -e ../llm-triage-core
