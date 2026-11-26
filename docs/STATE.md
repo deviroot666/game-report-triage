@@ -13,6 +13,7 @@
 - 완료: 새 clone+venv에서 `pip install -r requirements.txt`(패키지 이름을 triage-core로 수정)·pytest 259 passed 확인(2026-11-26)
 - 완료: README 검증 설계 채움, 코드 검산(domain/recheck.py, SPEC §9-10), Run-08 실패 분석(HISTORY 2026-11-26)
 - 완료: 새 clone 검증(407b1be: 설치·seed·check_cases·271 passed), 엑셀 시트 순서 정리, README 한눈에 보기, 검산 ⚠️ 화면 확인(Fake)
+- 완료: 점수 근거 조사(docs/RUBRIC_BASIS.md, 원문 확인), 다음 단계(미구현): 점수·가중치를 정책 파일로 분리
 - 남음: 다수 신고 배지 실제 확인·새 held-out 셋 재검증(실제 모델 호출, 승인 필요), 발표 자료 지표 이름 대조(사용자), 제출 zip·엑셀 정리
 
 - 결과 화면 색 기준: 지연·비용은 기준선 대비, 품질 지표는 제안값(업계 표준 없음). 운영자 결정 데이터로 보정 예정
