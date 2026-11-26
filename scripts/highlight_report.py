@@ -3,6 +3,7 @@
 `triage-eval report`로 엑셀을 다시 만들면 서식이 사라지므로, 그 뒤에 이 스크립트를 다시 실행한다.
 - History 시트: Run-로 시작하는 행에 노란 배경 + 굵게 (Dev-/Stk-는 그대로)
 - Run-* 시트 탭 색: 주황, Dev-/Stk-* 시트 탭 색: 회색
+- 시트 순서: History, ModelCompare, Run-* 시트, Dev-/Stk-* 시트
 """
 
 from __future__ import annotations
@@ -31,6 +32,15 @@ def main() -> None:
         name = sheet.title.split("_", 1)[-1]
         if sheet.title.startswith(("PerCase_", "Failures_")):
             sheet.sheet_properties.tabColor = "F4B183" if name.startswith("Run-") else "BFBFBF"
+
+    # 시트 순서: History, ModelCompare, test(Run-*) 시트, 나머지(Dev-/Stk-)
+    def rank(sheet) -> int:
+        if sheet.title in ("History", "ModelCompare"):
+            return 0 if sheet.title == "History" else 1
+        return 2 if sheet.title.split("_", 1)[-1].startswith("Run-") else 3
+
+    wb._sheets.sort(key=rank)  # openpyxl은 안정 정렬(Run-01~09 순서 유지)
+    wb.active = 0
     wb.save(PATH)
     print(f"{PATH}: History {marked}행 강조")
 
